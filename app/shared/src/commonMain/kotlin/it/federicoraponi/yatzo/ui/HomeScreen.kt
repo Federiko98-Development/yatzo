@@ -139,7 +139,7 @@ fun HomeScreen(
             }
         }
         Row(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
-            FilledTonalIconButton(onHistory) { Icon(YatzoIcons.History, strings.history) }
+            FilledTonalIconButton(onHistory) { Icon(YatzoIcons.Chart, strings.history) }
             FilledTonalIconButton(onSettings) { Icon(YatzoIcons.Settings, strings.settings) }
         }
     }
