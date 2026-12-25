@@ -21,7 +21,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -88,7 +87,7 @@ fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() 
     }
 }
 
-/** Large button across the page. */
+/** Large button across the page. [danger] is for what cannot be undone. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BigButton(
@@ -96,6 +95,7 @@ fun BigButton(
     icon: ImageVector? = null,
     main: Boolean = true,
     enabled: Boolean = true,
+    danger: Boolean = false,
     onClick: () -> Unit,
 ) {
     val height = ButtonDefaults.MediumContainerHeight
@@ -107,8 +107,12 @@ fun BigButton(
         }
         Text(text, style = ButtonDefaults.textStyleFor(height))
     }
-    if (main) Button(onClick, ButtonDefaults.shapesFor(height), modifier, enabled) { label() }
-    else FilledTonalButton(onClick, ButtonDefaults.shapesFor(height), modifier, enabled) { label() }
+    val colors = when {
+        danger -> ButtonDefaults.buttonColors(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        main -> ButtonDefaults.buttonColors()
+        else -> ButtonDefaults.filledTonalButtonColors()
+    }
+    Button(onClick, ButtonDefaults.shapesFor(height), modifier, enabled, colors) { label() }
 }
 
 @Composable

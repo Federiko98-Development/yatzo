@@ -63,7 +63,7 @@ fun ProfileScreen(account: Account, settings: SettingsStore, onBack: () -> Unit)
         if (profile == null) SignIn(account, request, ::run) else SignedIn(account, profile, request, ::run)
     }
 
-    if (profile != null && !account.settled) {
+    if (profile != null && !account.settled && !account.creatingPasskey) {
         AlertDialog(
             onDismissRequest = {}, // both answers are fine, but one is needed
             confirmButton = {
@@ -98,14 +98,48 @@ private fun AccountCard(text: String, content: @Composable ColumnScope.() -> Uni
     }
 }
 
+private enum class Entry { Passkey, NewAccount, NoPasskeyHere }
+
+/** The passkey is the way in; the email creates the account, or recovers it where the passkey is missing. */
 @Composable
 private fun ColumnScope.SignIn(account: Account, request: Request, run: (suspend () -> Unit) -> Unit) {
+    val strings = LocalStrings.current
+    var entry by rememberSaveable { mutableStateOf(Entry.Passkey) }
+    fun open(next: Entry) {
+        entry = next
+        request.error = null
+    }
+    if (entry == Entry.Passkey) {
+        AccountCard(strings.accountHint) {
+            BigButton(strings.signIn, YatzoIcons.Key, enabled = !request.running) { run(account::signInWithPasskey) }
+            BigButton(strings.createAccount, YatzoIcons.AddPerson, main = false, enabled = !request.running) { open(Entry.NewAccount) }
+        }
+        ErrorText(request.error)
+        TextButton({ open(Entry.NoPasskeyHere) }, Modifier.align(Alignment.CenterHorizontally), !request.running) {
+            Text(strings.noPasskeyHere)
+        }
+    } else {
+        EmailEntry(
+            if (entry == Entry.NewAccount) strings.createAccountHint else strings.noPasskeyHint,
+            account, request, run, onCancel = { open(Entry.Passkey) },
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.EmailEntry(
+    hint: String,
+    account: Account,
+    request: Request,
+    run: (suspend () -> Unit) -> Unit,
+    onCancel: () -> Unit,
+) {
     val strings = LocalStrings.current
     var email by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf(false) }
     if (!sent) {
-        AccountCard(strings.accountHint) {
+        AccountCard(hint) {
             YatzoTextField(
                 email, { email = it.trim() }, strings.email, Modifier.fillMaxWidth(),
                 KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Email),
@@ -118,29 +152,26 @@ private fun ColumnScope.SignIn(account: Account, request: Request, run: (suspend
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        BigButton(strings.signInWithPasskey, YatzoIcons.Key, main = false, enabled = !request.running) {
-            run(account::signInWithPasskey)
-        }
     } else {
         AccountCard(strings.codeSent(email)) {
             YatzoTextField(
                 code, { typed -> code = typed.filter { it in '0'..'9' }.take(CODE_LENGTH) }, strings.code,
                 Modifier.fillMaxWidth(), KeyboardOptions(keyboardType = KeyboardType.Number),
             )
-            BigButton(strings.signIn, YatzoIcons.Enter, enabled = code.length == CODE_LENGTH && !request.running) {
+            BigButton(strings.confirmCode, YatzoIcons.Key, enabled = code.length == CODE_LENGTH && !request.running) {
                 run { account.signIn(email, code, strings.languageTag) }
             }
         }
-        TextButton(
-            {
-                sent = false
-                request.error = null
-            },
-            Modifier.align(Alignment.CenterHorizontally),
-        ) { Text(strings.changeEmail) }
     }
     ErrorText(request.error)
+    TextButton(
+        {
+            request.error = null
+            if (sent) sent = false else onCancel()
+        },
+        Modifier.align(Alignment.CenterHorizontally),
+        !request.running,
+    ) { Text(if (sent) strings.changeEmail else strings.cancel) }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -168,7 +199,8 @@ private fun ColumnScope.SignedIn(account: Account, profile: Profile, request: Re
             trailingContent = { IconButton({ removing = passkey.id }) { Icon(YatzoIcons.Close, strings.remove(name)) } },
         ) { Text(name) }
     }
-    ErrorText(request.error)
+    // Here a passkey can only fail to be created.
+    ErrorText(request.error?.let { if (it == "passkey_failed" || it == "passkey_refused") "passkey_not_created" else it })
     Spacer(Modifier.height(12.dp))
     if (profile.passkeys.isEmpty()) {
         AccountCard(strings.passkeyHint) {
@@ -177,13 +209,10 @@ private fun ColumnScope.SignedIn(account: Account, profile: Profile, request: Re
     } else {
         BigButton(strings.addPasskey, YatzoIcons.Key, main = false, enabled = !request.running) { run(account::addPasskey) }
     }
-    Spacer(Modifier.height(12.dp))
-    TextButton({ run(account::signOut) }, Modifier.align(Alignment.CenterHorizontally), !request.running) {
-        Text(strings.signOut)
-    }
-    TextButton({ deleting = true }, Modifier.align(Alignment.CenterHorizontally), !request.running) {
-        Text(strings.deleteAccount, color = MaterialTheme.colorScheme.error)
-    }
+    Spacer(Modifier.height(24.dp))
+    BigButton(strings.signOut, YatzoIcons.Exit, main = false, enabled = !request.running) { run(account::signOut) }
+    Spacer(Modifier.height(8.dp))
+    BigButton(strings.deleteAccount, YatzoIcons.Delete, enabled = !request.running, danger = true) { deleting = true }
 
     removing?.let { id ->
         Confirm(strings.removePasskeyQuestion, strings.removePasskey, { removing = null }) { run { account.removePasskey(id) } }

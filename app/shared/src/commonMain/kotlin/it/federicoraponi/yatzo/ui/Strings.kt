@@ -158,7 +158,11 @@ interface Strings {
     val accountHint: String
     val email: String
     val sendCode: String
-    val signInWithPasskey: String
+    val createAccount: String
+    val createAccountHint: String
+    val noPasskeyHere: String
+    val noPasskeyHint: String
+    val confirmCode: String
     val code: String
     val signIn: String
     val changeEmail: String
@@ -370,7 +374,8 @@ object ItalianStrings : Strings {
         "wrong_code" -> "Codice sbagliato o scaduto."
         "email_failed" -> "Non siamo riusciti a inviare l'email. Riprova."
         "accounts_unavailable" -> "Gli account non sono attivi su questo server."
-        "passkey_failed", "passkey_refused" -> "Passkey non riuscita. Puoi usare il codice via email."
+        "passkey_failed", "passkey_refused" -> "Passkey non riuscita. Se non hai ancora un account, crealo. Se la tua passkey è su un altro dispositivo, usa l'email."
+        "passkey_not_created" -> "Sei dentro, ma la passkey non è stata creata. Puoi riprovare qui."
         "too_many_passkeys" -> "Hai già molte passkey: rimuovine una."
         "signed_out" -> "La sessione è scaduta: accedi di nuovo."
         "not_found" -> "Nessuna lobby con questo codice."
@@ -390,10 +395,14 @@ object ItalianStrings : Strings {
     override val languageTag = "it"
     override val profile = "Profilo"
     override val account = "Account"
-    override val accountHint = "Accedi per ritrovare nome, partite e dadi sbloccati su ogni dispositivo. Non serve una password."
+    override val accountHint = "Ritrova nome, partite e dadi sbloccati su ogni dispositivo. Accedi con l'impronta o il blocco schermo, senza password."
     override val email = "Email"
     override val sendCode = "Inviami il codice"
-    override val signInWithPasskey = "Accedi con una passkey"
+    override val createAccount = "Crea un account"
+    override val createAccountHint = "Ti inviamo un codice per confermare che l'email è tua. Poi crei la passkey, e da lì in poi accedi solo con quella."
+    override val noPasskeyHere = "Non hai la passkey qui?"
+    override val noPasskeyHint = "Entra con l'email del tuo account. Poi crei una passkey anche su questo dispositivo."
+    override val confirmCode = "Conferma e crea la passkey"
     override val code = "Codice di 6 cifre"
     override val signIn = "Accedi"
     override val changeEmail = "Cambia email o richiedi un altro codice"
@@ -629,7 +638,8 @@ object EnglishStrings : Strings {
         "wrong_code" -> "Wrong or expired code."
         "email_failed" -> "We could not send the email. Try again."
         "accounts_unavailable" -> "Accounts are off on this server."
-        "passkey_failed", "passkey_refused" -> "The passkey did not work. You can use a code by email."
+        "passkey_failed", "passkey_refused" -> "The passkey did not work. If you have no account yet, create one. If your passkey is on another device, use your email."
+        "passkey_not_created" -> "You are signed in, but the passkey was not created. You can try again here."
         "too_many_passkeys" -> "You already have many passkeys: remove one."
         "signed_out" -> "Your session has expired: sign in again."
         "not_found" -> "No lobby with this code."
@@ -649,10 +659,14 @@ object EnglishStrings : Strings {
     override val languageTag = "en"
     override val profile = "Profile"
     override val account = "Account"
-    override val accountHint = "Sign in to find your name, games and unlocked dice on every device. No password needed."
+    override val accountHint = "Find your name, games and unlocked dice on every device. Sign in with your fingerprint or screen lock, no password."
     override val email = "Email"
     override val sendCode = "Send me a code"
-    override val signInWithPasskey = "Sign in with a passkey"
+    override val createAccount = "Create an account"
+    override val createAccountHint = "We send you a code to confirm that the email is yours. Then you create a passkey, and from then on you sign in with that alone."
+    override val noPasskeyHere = "No passkey on this device?"
+    override val noPasskeyHint = "Use the email of your account. Then you create a passkey on this device too."
+    override val confirmCode = "Confirm and create the passkey"
     override val code = "6-digit code"
     override val signIn = "Sign in"
     override val changeEmail = "Change email or ask for another code"

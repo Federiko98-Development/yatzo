@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import io.ktor.http.HttpMethod
 import it.federicoraponi.yatzo.LocalStore
 import it.federicoraponi.yatzo.PasskeyClient
+import it.federicoraponi.yatzo.PasskeyException
 import it.federicoraponi.yatzo.game.DICE_TAPS
 import it.federicoraponi.yatzo.game.GuestGames
 import it.federicoraponi.yatzo.game.Place
@@ -53,14 +54,30 @@ class Account(
     val profile get() = saved.profile
     val settled get() = saved.settled
 
+    /** The passkey prompt that follows the code is open: other questions wait. */
+    var creatingPasskey by mutableStateOf(false)
+        private set
+
     suspend fun sendCode(email: String, language: String) {
         server.call(HttpMethod.Post, "/auth/code", apiJson.encodeToString(Code(email.trim(), language = language)))
     }
 
-    // The games of this device are read while it is still a guest, to ask about them.
+    /**
+     * Creates the account or recovers it, then asks at once for a passkey, which
+     * is how this device signs in from then on. If only the passkey fails the
+     * person is signed in anyway.
+     */
     suspend fun signIn(email: String, code: String, language: String) {
-        history.refresh()
+        history.refresh() // while still a guest, to ask about the games of this device
         enter(server.call(HttpMethod.Post, "/auth/verify", apiJson.encodeToString(Code(email.trim(), code, language))))
+        creatingPasskey = true
+        try {
+            addPasskey()
+        } catch (e: PasskeyException) {
+            if (!e.alreadyHere) throw e
+        } finally {
+            creatingPasskey = false
+        }
     }
 
     suspend fun signInWithPasskey() = enter(ceremony("login") { prompt.get(it).also { history.refresh() } })

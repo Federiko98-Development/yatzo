@@ -16,7 +16,7 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 | Segretezza | Classifica svelata solo alla fine. Vedi il tuo totale, nulla delle schede altrui |
 | Dispositivi | Un telefono può segnare per più giocatori; sono ammessi spettatori |
 | Disconnessioni | Posto riservato; l'host può segnare per l'assente, saltarlo o rimuoverlo |
-| Account | Facoltativo, con passkey e OTP via email. Nessuna password |
+| Account | Facoltativo. Si accede con la passkey; il codice via email serve a creare o recuperare l'account. Nessuna password |
 | Extra inclusi | Storico e statistiche, rivincita, festeggiamenti, tabellone |
 | Aspetto | Material 3 Expressive, sei temi di colore, più quello preso dallo sfondo su Android 12+, chiaro e scuro |
 | Lingue | Italiano e inglese |
@@ -183,7 +183,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 
 ## 7. Accesso e sicurezza
 
-- **Registrazione:** email → codice OTP; la passkey si può aggiungere dal profilo.
+- **Registrazione:** email → codice OTP per confermarla → la passkey viene creata subito.
 - **Accesso:** passkey. **Recupero:** codice via email, poi nuova passkey. Chi controlla la casella email controlla quindi l'account; a ogni recupero e nuova passkey parte un avviso via email.
 - **Dadi segreti e dado d'oro:** la sorpresa della home sblocca i dadi da tirare nelle partite e poi un simbolo per le lobby, salvati sul dispositivo. Al login passano al profilo se erano già sbloccati; da loggati si salvano subito sul profilo e valgono su ogni dispositivo.
 - **OTP:** 6 cifre, valido 10 minuti, 5 tentativi, uso singolo, mai scritto nel database, invii limitati per email e IP. La risposta è identica se l'email esiste o no.

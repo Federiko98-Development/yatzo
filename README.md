@@ -17,7 +17,7 @@ A scorekeeper for Yahtzee nights, for Android and the web. You roll real dice on
 - **Corrections:** wrong scores can be fixed, even old ones, and the others are told.
 - **Scoreboard:** a tablet, computer or TV shows whose turn it is and the last move.
 - **Rematch, history and statistics.**
-- **Optional account:** sign in with a code by email or a passkey to find your games on every device. There are no passwords.
+- **Optional account:** confirm your email once, then sign in with a passkey to find your games on every device. There are no passwords.
 
 In Italian and English, light and dark, with six color themes. On Android 12 and later the colors can also follow the wallpaper.
 
