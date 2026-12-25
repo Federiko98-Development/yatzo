@@ -106,19 +106,6 @@ fun LobbyScreen(
                 Text(strings.reconnecting, Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
             }
         }
-        if (view != null && view.phase != Phase.Waiting) {
-            val corner = Modifier.safeDrawingPadding().padding(16.dp)
-            if (board) {
-                ScaledForDistance {
-                    Box(Modifier.fillMaxSize()) { ReactionBubbles(client.reactions, corner.align(Alignment.BottomStart)) }
-                }
-            } else {
-                ReactionBubbles(client.reactions, corner.align(Alignment.BottomStart))
-                if (client.connected) {
-                    ReactionButton(corner.align(Alignment.BottomEnd)) { client.send(LobbyAction("react", reaction = it)) }
-                }
-            }
-        }
         SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import it.federicoraponi.yatzo.LocalStore
+import it.federicoraponi.yatzo.designsystem.Palette
 import it.federicoraponi.yatzo.rules.GameOptions
 import kotlinx.serialization.Serializable
 
@@ -15,7 +16,7 @@ enum class LanguageChoice { System, Italian, English }
 data class Settings(
     val theme: ThemeChoice = ThemeChoice.System,
     val language: LanguageChoice = LanguageChoice.System,
-    val dynamicColor: Boolean = false,
+    val palette: Palette = Palette.Mint,
     val vibration: Boolean = true,
     /** Name and avatar used in the last lobby. */
     val name: String = "",

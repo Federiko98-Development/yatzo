@@ -5,9 +5,6 @@ import (
 	"time"
 )
 
-// Reactions is how many short phrases a device can send. The app knows them.
-const Reactions = 8
-
 // PlayerOf finds the player of an account, or the first guest of a device when
 // user is empty. Removed players do not count.
 func (l *Lobby) PlayerOf(user, member string) *Player {
@@ -96,14 +93,4 @@ func (l *Lobby) EndedAt() time.Time {
 		return l.CreatedAt
 	}
 	return l.Ended
-}
-
-// FirstPlayer has the name and avatar of a member; the avatar is -1 when it only watches.
-func (l *Lobby) FirstPlayer(member string) (name string, avatar int) {
-	for _, p := range l.Players {
-		if p.Owner == member && !p.Removed {
-			return p.Name, p.Avatar
-		}
-	}
-	return l.memberName(member), -1
 }

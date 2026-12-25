@@ -107,7 +107,6 @@ internal fun RevealScreen(view: LobbyView, ready: Boolean, onRematch: () -> Unit
             )
             Spacer(Modifier.height(8.dp))
             BigButton(strings.done, YatzoIcons.Home, main = false, onClick = onDone)
-            Spacer(Modifier.height(56.dp)) // room for the reactions
         }
     }
 

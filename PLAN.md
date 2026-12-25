@@ -17,8 +17,8 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 | Dispositivi | Un telefono può segnare per più giocatori; sono ammessi spettatori |
 | Disconnessioni | Posto riservato; l'host può segnare per l'assente, saltarlo o rimuoverlo |
 | Account | Facoltativo, con passkey e OTP via email. Nessuna password |
-| Extra inclusi | Storico e statistiche, rivincita, reazioni (otto frasi pronte) e festeggiamenti, tabellone |
-| Aspetto | Material 3 Expressive, palette propria, colori dinamici opzionali su Android 12+, chiaro e scuro |
+| Extra inclusi | Storico e statistiche, rivincita, festeggiamenti, tabellone |
+| Aspetto | Material 3 Expressive, sei temi di colore, più quello preso dallo sfondo su Android 12+, chiaro e scuro |
 | Lingue | Italiano e inglese |
 | Distribuzione | Web sul tuo server (Portainer + NPM); APK da scaricare |
 | Dominio | `yatzo.federicoraponi.it`: deploy, passkey (RP ID) e link dei QR |
@@ -47,7 +47,7 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 - **Partita:**
   - In alto: di chi è il turno e a che round si è.
   - Al centro: la tua scheda, sempre consultabile.
-  - In basso: ultima giocata, reazioni, "Contesta".
+  - In basso: ultima giocata, "Contesta".
 - **Inserimento:** tocchi una casella e si apre un pannello con pulsanti grandi. Serie alta: sei valori possibili. Full, scale, Yahtzee: punteggio pieno o 0. Tris, Poker, Chance: griglia 5–30. Segnare 0 richiede conferma.
 - **Avviso di giocata:** a tutto schermo per circa 4 secondi, con nome, casella e punteggio. Si chiude con un tocco. Se tocca a te non copre l'inserimento, ma diventa un banner.
 - **Rivelazione:** dall'ultimo al primo posto, poi schede complete, statistiche della partita e "Rivincita".
@@ -161,7 +161,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 | GET | `/ws/lobbies/{code}` | Canale in tempo reale |
 
 - **Identità:** il telefono genera un token segreto e lo conserva; il server ne usa solo l'hash. Nelle richieste sta in `Authorization: Bearer`, sul WebSocket nel primo messaggio (`hello`).
-- **Dal telefono:** `player.add`, `player.remove`, `leave`, `move`, `correct`, `contest`, `contest.confirm`, `ping`; solo l'host: `options.set`, `order.set`, `order.shuffle`, `start`, `skip`, `reveal`. Tutti: `react`, con il numero della frase.
+- **Dal telefono:** `player.add`, `player.remove`, `leave`, `move`, `correct`, `contest`, `contest.confirm`, `ping`; solo l'host: `options.set`, `order.set`, `order.shuffle`, `start`, `skip`, `reveal`.
 - **Dal server:** `snapshot` (tutto lo stato visibile a quel telefono), `error`, `pong`.
 - **Turno saltato:** la casella resta da riempire; il giocatore recupera i turni persi alla fine. Se non torna, l'host può segnare per lui o rimuoverlo.
 - **Contestazione:** una per persona su ogni versione della giocata, per evitare abusi. L'host può chiuderla se chi ha segnato non risponde.
@@ -228,7 +228,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 | **1. Regole e ospite** (fatta) | Regole Kotlin + Go, tema Expressive, partita ospite, IT/EN | I casi condivisi passano in entrambi i linguaggi; partita completa in modalità aereo su Android |
 | **2. Lobby** (fatta) | Codice, QR, turni, avvisi, contestazioni, rivelazione, riconnessione | 4 dispositivi completano una partita con blocchi schermo e cambio host; i test di segretezza passano |
 | **3. Account** (fatta) | OTP, passkey, recupero, import, eliminazione | Registrazione su Android, accesso sul web, recupero via email |
-| **4. Extra** (fatta) | Storico, statistiche, rivincita, reazioni, tabellone | Ogni funzione provata su Android e web |
+| **4. Extra** (fatta) | Storico, statistiche, rivincita, tabellone | Ogni funzione provata su Android e web |
 | **5. Rifinitura** | Accessibilità, prestazioni, ripristino backup, guida | Backup ripristinato davvero; release 1.0 installata |
 
 ## 11. Idee aggiuntive

@@ -92,7 +92,7 @@ fun App(platform: Platform) {
     }
 
     CompositionLocalProvider(LocalStrings provides strings) {
-        YatzoTheme(dark, settings.value.dynamicColor) {
+        YatzoTheme(dark, settings.value.palette) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 if (screen != Screen.Home) BackHandler(::home)
                 AnimatedContent(screen) { target ->

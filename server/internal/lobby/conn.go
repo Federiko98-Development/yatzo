@@ -140,7 +140,6 @@ func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code, user string,
 
 func (r *room) read(ctx context.Context, c *conn) {
 	limit := rate.NewLimiter(5, 20)
-	reactions := rate.NewLimiter(1, 3)
 	for {
 		_, data, err := c.ws.Read(ctx)
 		if err != nil {
@@ -160,12 +159,6 @@ func (r *room) read(ctx context.Context, c *conn) {
 			}{"pong"})
 			continue
 		}
-		if action.Type == "react" {
-			if action.Reaction >= 0 && action.Reaction < game.Reactions && reactions.Allow() {
-				r.react(c, action.Reaction)
-			}
-			continue
-		}
 		err = r.change(func(l *game.Lobby) error { return l.Apply(c.member, action, r.online) })
 		if err != nil {
 			c.send(errorMessage{"error", errorCode(err)})
@@ -173,21 +166,6 @@ func (r *room) read(ctx context.Context, c *conn) {
 		if err == nil && action.Type == "leave" {
 			return
 		}
-	}
-}
-
-// react shows a phrase to everyone who is connected now. Nothing is saved.
-func (r *room) react(from *conn, reaction int) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	name, avatar := r.state.FirstPlayer(from.member)
-	for c := range r.conns {
-		c.send(struct {
-			Type     string `json:"type"`
-			Name     string `json:"name"`
-			Avatar   int    `json:"avatar"` // -1: a spectator
-			Reaction int    `json:"reaction"`
-		}{"reaction", name, avatar, reaction})
 	}
 }
 

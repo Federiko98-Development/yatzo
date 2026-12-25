@@ -94,10 +94,6 @@ data class LobbyPreview(
 @Serializable
 data class LobbyQr(val link: String, val rows: List<String>)
 
-/** A short phrase of the app. The avatar is -1 for who only watches. */
-@Serializable
-data class Reaction(val name: String, val avatar: Int, val reaction: Int)
-
 /** Sent to the server. Each type uses only some of the fields. */
 @Serializable
 data class LobbyAction(
@@ -112,7 +108,6 @@ data class LobbyAction(
     val version: Int? = null,
     val box: Category? = null,
     val move: Move? = null,
-    val reaction: Int? = null,
 )
 
 /** Final positions: equal totals share the same one. */

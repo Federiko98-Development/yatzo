@@ -43,11 +43,6 @@ class LobbyClient(private val api: LobbyApi, val code: String) {
     /** Refused actions, to tell the user. */
     val errors = errorChannel.receiveAsFlow()
 
-    private val reactionChannel = Channel<Reaction>(8, BufferOverflow.DROP_OLDEST)
-
-    /** Phrases sent by the people in the lobby, including this device. */
-    val reactions = reactionChannel.receiveAsFlow()
-
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var session: WebSocketSession? = null
 
@@ -103,7 +98,6 @@ class LobbyClient(private val api: LobbyApi, val code: String) {
                 session = socket
                 connected = true
             }
-            "reaction" -> reactionChannel.trySend(apiJson.decodeFromString<Reaction>(text))
             "pong" -> pong.trySend(Unit)
             "error" -> {
                 val code = message["code"]?.jsonPrimitive?.content ?: "server_error"

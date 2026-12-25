@@ -94,8 +94,7 @@ func (d device) send(message string) {
 
 type message struct {
 	game.View
-	Error    string `json:"-"`
-	Reaction int    `json:"reaction"`
+	Error string `json:"-"`
 }
 
 // until reads messages until one satisfies want.
@@ -185,7 +184,7 @@ func TestAccess(t *testing.T) {
 	}
 }
 
-func TestRematchAndReactions(t *testing.T) {
+func TestRematch(t *testing.T) {
 	store := NewMemoryStore()
 	f, _ := newFixture(t, store, time.Minute)
 	code := f.create("anna")
@@ -208,13 +207,5 @@ func TestRematchAndReactions(t *testing.T) {
 	}
 	if status, _ := f.call("POST", "/api/lobbies/"+code+"/rematch", "carla", ""); status != 409 {
 		t.Errorf("a stranger joined the rematch: %d", status)
-	}
-
-	anna, bruno := f.dial(next.Code, "anna"), f.dial(next.Code, "bruno")
-	anna.send(`{"type":"react","reaction":99}`)
-	anna.send(`{"type":"react","reaction":2}`)
-	got := bruno.until("reaction", func(m message) bool { return m.Type == "reaction" })
-	if got.Reaction != 2 {
-		t.Errorf("reaction: %+v", got)
 	}
 }

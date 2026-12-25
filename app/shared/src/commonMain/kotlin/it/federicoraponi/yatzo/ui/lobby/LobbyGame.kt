@@ -227,7 +227,7 @@ internal fun LobbyGame(
                 } else if (mine.isNotEmpty()) {
                     PassThePhone(view) { openSheet = it }
                 }
-                Spacer(Modifier.height(80.dp)) // room for the reactions
+                Spacer(Modifier.height(24.dp))
             }
         }
         if (rolling) SecretDice(dice, settings, show = false) { rolling = false }

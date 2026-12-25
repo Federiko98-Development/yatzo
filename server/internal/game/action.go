@@ -21,8 +21,6 @@ type Action struct {
 	Version int            `json:"version"`
 	Box     rules.Category `json:"box"` // the one to fix
 	Move    rules.Move     `json:"move"`
-
-	Reaction int `json:"reaction"` // handled by the connection: nothing is saved
 }
 
 // Apply checks an action and changes the lobby. After an error the lobby may

@@ -6,7 +6,7 @@ A scorekeeper for Yahtzee nights, for Android and the web. You roll real dice on
 
 | Home | Your sheet | A lobby | Scoreboard |
 |:-:|:-:|:-:|:-:|
-| <img src="docs/home.png" width="180" alt="Home screen"> | <img src="docs/sheet.png" width="180" alt="Score sheet with the boxes already filled"> | <img src="docs/lobby.png" width="180" alt="Lobby on another player's turn, with a reaction"> | <img src="docs/board.png" width="380" alt="Scoreboard with QR code, current turn and last move"> |
+| <img src="docs/home.png" width="180" alt="Home screen"> | <img src="docs/sheet.png" width="180" alt="Score sheet with the boxes already filled"> | <img src="docs/lobby.png" width="180" alt="Lobby on another player's turn"> | <img src="docs/board.png" width="380" alt="Scoreboard with QR code, current turn and last move"> |
 
 ## What it does
 
@@ -16,10 +16,10 @@ A scorekeeper for Yahtzee nights, for Android and the web. You roll real dice on
 - **Only possible scores:** with the official rules, including the upper bonus, extra Yahtzees and the Joker. The last two can be turned off.
 - **Corrections:** wrong scores can be fixed, even old ones, and the others are told.
 - **Scoreboard:** a tablet, computer or TV shows whose turn it is and the last move.
-- **Rematch, reactions, history and statistics.**
+- **Rematch, history and statistics.**
 - **Optional account:** sign in with a code by email or a passkey to find your games on every device. There are no passwords.
 
-In Italian and English, light and dark.
+In Italian and English, light and dark, with six color themes. On Android 12 and later the colors can also follow the wallpaper.
 
 ## Install the Android app
 

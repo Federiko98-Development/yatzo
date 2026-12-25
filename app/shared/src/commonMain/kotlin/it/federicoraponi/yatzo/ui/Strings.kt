@@ -1,6 +1,7 @@
 package it.federicoraponi.yatzo.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import it.federicoraponi.yatzo.designsystem.Palette
 import it.federicoraponi.yatzo.rules.Category
 
 /** Every text of the app. A missing translation does not compile. */
@@ -53,8 +54,8 @@ interface Strings {
     val system: String
     val light: String
     val dark: String
-    val dynamicColor: String
-    val dynamicColorHint: String
+    val colors: String
+    fun name(palette: Palette): String
     val vibration: String
 
     /** What the logo says when it is tapped too much, by number of taps. */
@@ -186,7 +187,6 @@ interface Strings {
     val deletedPlayer: String
     val rematch: String
     val joinRematch: String
-    val react: String
     val scanToWatch: String
     val board: String
     val useAsBoard: String
@@ -194,8 +194,6 @@ interface Strings {
     fun passkeyOf(date: String): String
     fun wonOf(players: Int): String
     fun placeOf(position: Int, players: Int): String
-    /** Same number and order on the server and in every language. */
-    val reactions: List<String>
 
     fun name(category: Category): String
     fun description(category: Category): String
@@ -253,8 +251,17 @@ object ItalianStrings : Strings {
     override val system = "Sistema"
     override val light = "Chiaro"
     override val dark = "Scuro"
-    override val dynamicColor = "Colori dinamici"
-    override val dynamicColorHint = "Presi dallo sfondo del telefono"
+    override val colors = "Colori"
+    override fun name(palette: Palette) = when (palette) {
+        Palette.Mint -> "Menta"
+        Palette.Ocean -> "Oceano"
+        Palette.Sunset -> "Tramonto"
+        Palette.Plum -> "Prugna"
+        Palette.Cherry -> "Ciliegia"
+        Palette.Graphite -> "Grafite"
+        Palette.Wallpaper -> "Sfondo"
+    }
+
     override val vibration = "Vibrazione"
 
     override val logoComplaints = mapOf(
@@ -415,7 +422,6 @@ object ItalianStrings : Strings {
     override val deletedPlayer = "Giocatore eliminato"
     override val rematch = "Rivincita"
     override val joinRematch = "Entra nella rivincita"
-    override val react = "Reazioni"
     override val scanToWatch = "Inquadra per guardare"
     override val board = "Tabellone"
     override val useAsBoard = "Usa come tabellone"
@@ -423,7 +429,6 @@ object ItalianStrings : Strings {
     override fun passkeyOf(date: String) = "Passkey del $date"
     override fun wonOf(players: Int) = "Vittoria tra $players giocatori"
     override fun placeOf(position: Int, players: Int) = "$position° su $players"
-    override val reactions = listOf("Bravo!", "Che fortuna", "Ahia", "Ci vuole molto?", "Dadi truccati", "Ti vedo male", "Contaci", "Preparati a perdere")
 
     override fun name(category: Category) = when (category) {
         Category.Ones -> "Uno"
@@ -505,8 +510,17 @@ object EnglishStrings : Strings {
     override val system = "System"
     override val light = "Light"
     override val dark = "Dark"
-    override val dynamicColor = "Dynamic colors"
-    override val dynamicColorHint = "Taken from your wallpaper"
+    override val colors = "Colors"
+    override fun name(palette: Palette) = when (palette) {
+        Palette.Mint -> "Mint"
+        Palette.Ocean -> "Ocean"
+        Palette.Sunset -> "Sunset"
+        Palette.Plum -> "Plum"
+        Palette.Cherry -> "Cherry"
+        Palette.Graphite -> "Graphite"
+        Palette.Wallpaper -> "Wallpaper"
+    }
+
     override val vibration = "Vibration"
 
     override val logoComplaints = mapOf(
@@ -667,7 +681,6 @@ object EnglishStrings : Strings {
     override val deletedPlayer = "Deleted player"
     override val rematch = "Rematch"
     override val joinRematch = "Join the rematch"
-    override val react = "Reactions"
     override val scanToWatch = "Scan to watch"
     override val board = "Scoreboard"
     override val useAsBoard = "Use as a scoreboard"
@@ -675,7 +688,6 @@ object EnglishStrings : Strings {
     override fun passkeyOf(date: String) = "Passkey from $date"
     override fun wonOf(players: Int) = "Won among $players players"
     override fun placeOf(position: Int, players: Int) = "Place $position of $players"
-    override val reactions = listOf("Nice!", "Pure luck", "Ouch", "Any day now", "Loaded dice", "Not looking good", "Dream on", "Get ready to lose")
 
     override fun name(category: Category) = when (category) {
         Category.Ones -> "Ones"
