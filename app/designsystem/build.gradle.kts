@@ -14,6 +14,7 @@ kotlin {
             }
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
+        androidResources { enable = true }
     }
     js { browser() }
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
@@ -25,6 +26,11 @@ kotlin {
             api(libs.compose.foundation)
             api(libs.compose.ui)
             api(libs.compose.material3)
+            implementation(libs.compose.resources)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "it.federicoraponi.yatzo.designsystem.resources"
 }

@@ -32,6 +32,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.coroutines.android)
+            implementation(libs.activity.compose)
             implementation(libs.credentials)
             implementation(libs.credentials.playServices)
         }
@@ -42,4 +43,9 @@ kotlin {
             implementation(kotlin("test"))
         }
     }
+}
+
+// The rule cases live outside the Gradle build: rerun the tests when they change.
+tasks.withType<Test>().configureEach {
+    inputs.file(rootDir.resolve("../rules-tests/cases.json")).withPathSensitivity(PathSensitivity.NONE)
 }

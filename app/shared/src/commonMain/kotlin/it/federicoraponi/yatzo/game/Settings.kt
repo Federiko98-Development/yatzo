@@ -1,0 +1,36 @@
+package it.federicoraponi.yatzo.game
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import it.federicoraponi.yatzo.LocalStore
+import it.federicoraponi.yatzo.rules.GameOptions
+import kotlinx.serialization.Serializable
+
+enum class ThemeChoice { System, Light, Dark }
+
+enum class LanguageChoice { System, Italian, English }
+
+@Serializable
+data class Settings(
+    val theme: ThemeChoice = ThemeChoice.System,
+    val language: LanguageChoice = LanguageChoice.System,
+    val dynamicColor: Boolean = false,
+    val vibration: Boolean = true,
+    /** Rules chosen for the last game, proposed again for the next one. */
+    val lastOptions: GameOptions = GameOptions(),
+)
+
+class SettingsStore(private val store: LocalStore) {
+    var value by mutableStateOf(store.load<Settings>(KEY) ?: Settings())
+        private set
+
+    fun update(change: Settings.() -> Settings) {
+        value = value.change()
+        store.save(KEY, value)
+    }
+
+    private companion object {
+        const val KEY = "settings"
+    }
+}

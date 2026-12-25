@@ -3,13 +3,14 @@
 Segnapunti per Yahtzee su Android e web: i dadi si tirano sul tavolo, l'app tiene i punti.
 Il progetto completo è descritto in [PLAN.md](PLAN.md).
 
-**Stato:** fase 0, prove tecniche su <https://yatzo.federicoraponi.it>. Il gioco non è ancora disponibile.
+**Stato:** su <https://yatzo.federicoraponi.it> si può giocare la partita veloce, da soli e anche senza rete. Le lobby arrivano nella fase 2.
 
 ## Struttura
 
 | Cartella | Contenuto |
 |---|---|
 | `app/` | Kotlin Multiplatform e Compose: `designsystem`, `shared`, `androidApp`, `webApp` |
+| `rules-tests/` | Casi di prova delle regole, eseguiti sia da Kotlin sia da Go |
 | `server/` | Go con Gin e GORM: serve sito, API e WebSocket |
 | `deploy/` | Stack per Portainer |
 
@@ -57,3 +58,5 @@ Dopo aver controllato i dati, si rinominano i database a app ferma.
 ## Licenza
 
 [MIT](LICENSE)
+
+Il font è Google Sans Flex, ridotto ai caratteri latini, con licenza [OFL](app/designsystem/licenses/GoogleSansFlex-OFL.txt).

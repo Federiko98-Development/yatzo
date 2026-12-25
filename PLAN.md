@@ -224,7 +224,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 | Fase | Contenuto | Finita quando |
 |---|---|---|
 | **0. Fondamenta** | Struttura, CI, deploy minimo sul dominio, prove tecniche | Su iPhone, Android web e APK funzionano testo, WebSocket e passkey di prova, dal dominio reale |
-| **1. Regole e ospite** | Regole Kotlin + Go, tema Expressive, partita ospite, IT/EN | I casi condivisi passano in entrambi i linguaggi; partita completa in modalità aereo su Android |
+| **1. Regole e ospite** (fatta) | Regole Kotlin + Go, tema Expressive, partita ospite, IT/EN | I casi condivisi passano in entrambi i linguaggi; partita completa in modalità aereo su Android |
 | **2. Lobby** | Codice, QR, turni, avvisi, contestazioni, rivelazione, riconnessione | 4 dispositivi completano una partita con blocchi schermo e cambio host; i test di segretezza passano |
 | **3. Account** | OTP, passkey, recupero, import, eliminazione | Registrazione su Android, accesso sul web, recupero via email |
 | **4. Extra** | Storico, statistiche, rivincita, reazioni, tabellone | Ogni funzione provata su Android e web |

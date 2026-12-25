@@ -6,7 +6,7 @@ import androidx.compose.ui.window.ComposeViewport
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     ComposeViewport(viewportContainerId = "app") {
-        App(baseUrl = pageOrigin(), passkeys = WebPasskeyClient())
+        App(baseUrl = pageOrigin(), passkeys = WebPasskeyClient(), store = WebLocalStore())
     }
 }
 
