@@ -71,6 +71,19 @@ data class Sheet(val options: GameOptions = GameOptions(), val moves: List<Move>
         }
     }
 
+    /**
+     * Faces of an extra Yahtzee worth declaring in this box. A zero counts only
+     * when no other box is worth more, because the bonus would be lost otherwise.
+     */
+    fun extraYahtzeeFaces(category: Category): List<Int> = (1..6).filter { face ->
+        val value = allowed(category, face).firstOrNull()
+        when (value) {
+            null -> false
+            0 -> earnsYahtzeeBonus && Category.entries.none { other -> allowed(other, face).any { it > 0 } }
+            else -> true
+        }
+    }
+
     private fun allowedForYahtzee(category: Category, face: Int): List<Int> {
         if (face !in 1..6 || !isUsed(Category.Yahtzee) || category == Category.Yahtzee) return emptyList()
         val isUpper = category.face != null
@@ -118,6 +131,9 @@ data class Sheet(val options: GameOptions = GameOptions(), val moves: List<Move>
         )
     }
 }
+
+/** Boxes that five equal dice can fill only as a Joker. */
+val Category.needsJoker get() = this in fixedValues
 
 private val fixedValues = mapOf(
     Category.FullHouse to 25,

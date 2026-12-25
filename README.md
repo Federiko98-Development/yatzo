@@ -3,7 +3,7 @@
 Segnapunti per Yahtzee su Android e web: i dadi si tirano sul tavolo, l'app tiene i punti.
 Il progetto completo è descritto in [PLAN.md](PLAN.md).
 
-**Stato:** su <https://yatzo.federicoraponi.it> si può giocare la partita veloce, da soli e anche senza rete. Le lobby arrivano nella fase 2.
+**Stato:** su <https://yatzo.federicoraponi.it> si può giocare in lobby con gli amici (codice o QR) e fare la partita veloce, da soli e anche senza rete. Mancano account, storico e rivincita.
 
 ## Struttura
 

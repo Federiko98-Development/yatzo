@@ -1,0 +1,185 @@
+package lobby
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/gin-gonic/gin"
+
+	"github.com/Federiko98-Development/yatzo/server/internal/game"
+)
+
+type fixture struct {
+	*testing.T
+	url string
+	ctx context.Context
+}
+
+func newFixture(t *testing.T, store Store, grace time.Duration) (fixture, *httptest.Server) {
+	gin.SetMode(gin.TestMode)
+	hub := NewHub(store)
+	hub.hostGrace = grace
+	r := gin.New()
+	hub.Register(r, "https://yatzo.example")
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	t.Cleanup(cancel)
+	return fixture{t, srv.URL, ctx}, srv
+}
+
+func token(name string) string { return strings.Repeat(string("0123456789abcdef"[name[0]%16]), 64) }
+
+func (f fixture) call(method, path, who, body string) (int, map[string]any) {
+	f.Helper()
+	req, _ := http.NewRequestWithContext(f.ctx, method, f.url+path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token(who))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		f.Fatal(err)
+	}
+	defer res.Body.Close()
+	data, _ := io.ReadAll(res.Body)
+	var out map[string]any
+	_ = json.Unmarshal(data, &out)
+	return res.StatusCode, out
+}
+
+func (f fixture) create(who string) string {
+	f.Helper()
+	status, out := f.call("POST", "/api/lobbies", who, `{"name":"`+who+`","options":{"joker":true,"yahtzeeBonus":true}}`)
+	if status != 201 {
+		f.Fatalf("create: %d %v", status, out)
+	}
+	return out["code"].(string)
+}
+
+func (f fixture) join(code, who string) {
+	f.Helper()
+	if status, out := f.call("POST", "/api/lobbies/"+strings.ToLower(code)+"/join", who, `{"name":"`+who+`"}`); status != 200 {
+		f.Fatalf("join: %d %v", status, out)
+	}
+}
+
+type device struct {
+	f  fixture
+	ws *websocket.Conn
+}
+
+func (f fixture) dial(code, who string) device {
+	f.Helper()
+	ws, _, err := websocket.Dial(f.ctx, f.url+"/ws/lobbies/"+code, nil)
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Cleanup(func() { ws.CloseNow() })
+	d := device{f, ws}
+	d.send(`{"type":"hello","token":"` + token(who) + `"}`)
+	return d
+}
+
+func (d device) send(message string) {
+	d.f.Helper()
+	if err := d.ws.Write(d.f.ctx, websocket.MessageText, []byte(message)); err != nil {
+		d.f.Fatal(err)
+	}
+}
+
+type message struct {
+	game.View
+	Error string `json:"-"`
+}
+
+// until reads messages until one satisfies want.
+func (d device) until(what string, want func(message) bool) message {
+	d.f.Helper()
+	ctx, cancel := context.WithTimeout(d.f.ctx, 3*time.Second)
+	defer cancel()
+	for {
+		_, data, err := d.ws.Read(ctx)
+		if err != nil {
+			d.f.Fatalf("waiting for %s: %v", what, err)
+		}
+		var m message
+		var e errorMessage
+		_ = json.Unmarshal(data, &m)
+		_ = json.Unmarshal(data, &e)
+		if e.Type == "error" {
+			m.Error = e.Code
+		}
+		if want(m) {
+			return m
+		}
+	}
+}
+
+func TestGameSurvivesARestart(t *testing.T) {
+	store := NewMemoryStore()
+	f, srv := newFixture(t, store, time.Minute)
+	code := f.create("anna")
+	f.join(code, "bruno")
+	anna, bruno := f.dial(code, "anna"), f.dial(code, "bruno")
+	anna.until("both online", func(m message) bool { return len(m.Players) == 2 && m.Players[1].Online })
+	anna.send(`{"type":"start"}`)
+	bruno.until("start", func(m message) bool { return m.Phase == game.Playing })
+	bruno.send(`{"type":"move","turn":1,"move":{"category":"chance","value":20}}`)
+	bruno.until("refusal", func(m message) bool { return m.Error == "not_allowed" })
+	anna.send(`{"type":"move","turn":1,"move":{"category":"chance","value":20}}`)
+	bruno.until("move", func(m message) bool { return m.Last != nil && m.Last.Move.Value == 20 && m.Players[0].Sheet == nil })
+	srv.CloseClientConnections()
+
+	f, _ = newFixture(t, store, time.Minute)
+	m := f.dial(code, "bruno").until("same state", func(m message) bool { return m.Turn == 2 })
+	if m.Current != m.Players[1].ID || m.Last == nil {
+		t.Errorf("after the restart: %+v", m)
+	}
+}
+
+func TestHostChange(t *testing.T) {
+	f, _ := newFixture(t, NewMemoryStore(), 200*time.Millisecond)
+	code := f.create("anna")
+	f.join(code, "bruno")
+	f.join(code, "carla")
+	anna, bruno := f.dial(code, "anna"), f.dial(code, "bruno")
+	anna.until("bruno", func(m message) bool { return m.Players[1].Online })
+	carla := f.dial(code, "carla")
+	anna.ws.CloseNow()
+	bruno.until("role", func(m message) bool { return m.Host })
+	carla.until("bruno host", func(m message) bool { return m.Players[1].Host && !m.Host })
+	bruno.send(`{"type":"leave"}`)
+	carla.until("role at once", func(m message) bool { return m.Host })
+}
+
+func TestAccess(t *testing.T) {
+	f, _ := newFixture(t, NewMemoryStore(), time.Minute)
+	code := f.create("anna")
+	stranger := f.dial(code, "bruno")
+	stranger.until("refusal", func(m message) bool { return m.Error == "not_member" })
+	f.dial("ZZZZZZ", "bruno").until("refusal", func(m message) bool { return m.Error == "not_found" })
+
+	if status, out := f.call("GET", "/api/lobbies/"+code, "bruno", ""); status != 200 || out["member"] != false {
+		t.Errorf("preview: %d %v", status, out)
+	}
+	status, out := f.call("GET", "/api/lobbies/"+code+"/qr", "anna", "")
+	if rows, _ := out["rows"].([]any); status != 200 || out["link"] != "https://yatzo.example/j/"+code || len(rows) < 21 {
+		t.Errorf("qr: %d %v", status, out)
+	}
+	req, _ := http.NewRequest("GET", f.url+"/api/lobbies/"+code, nil)
+	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != 400 {
+		t.Errorf("without a token: %v %v", res, err)
+	}
+	last := 0
+	for range 40 {
+		last, _ = f.call("GET", "/api/lobbies/ZZZZZZ", "bruno", "")
+	}
+	if last != 429 {
+		t.Errorf("guessing codes: got %d, want 429", last)
+	}
+}

@@ -1,25 +1,40 @@
 package it.federicoraponi.yatzo.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +49,48 @@ val ContentWidth: Dp = 560.dp
 @Composable
 fun BackButton(onClick: () -> Unit) {
     IconButton(onClick) { Icon(YatzoIcons.Back, LocalStrings.current.back) }
+}
+
+/** A page with a large title and a scrolling column. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val background = MaterialTheme.colorScheme.surfaceContainer
+    Scaffold(
+        Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = Color.Transparent,
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(title) },
+                navigationIcon = { BackButton(onBack) },
+                colors = TopAppBarDefaults.topAppBarColors(background, scrolledContainerColor = background),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                content = content,
+            )
+        }
+    }
+}
+
+/** Large button across the page. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun BigButton(text: String, main: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
+    val height = ButtonDefaults.MediumContainerHeight
+    val modifier = Modifier.fillMaxWidth().heightIn(height)
+    val label = @Composable { Text(text, style = ButtonDefaults.textStyleFor(height)) }
+    if (main) Button(onClick, ButtonDefaults.shapesFor(height), modifier, enabled) { label() }
+    else FilledTonalButton(onClick, ButtonDefaults.shapesFor(height), modifier, enabled) { label() }
 }
 
 @Composable
@@ -55,6 +112,7 @@ fun SwitchItem(
     checked: Boolean,
     index: Int,
     count: Int,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
     SegmentedListItem(
@@ -62,10 +120,14 @@ fun SwitchItem(
         onCheckedChange = onChange,
         shapes = ListItemDefaults.segmentedShapes(index, count),
         modifier = Modifier.semantics { role = Role.Switch },
+        enabled = enabled,
         verticalAlignment = Alignment.CenterVertically,
         colors = ListItemDefaults.segmentedColors(
             containerColor = MaterialTheme.colorScheme.surfaceBright,
             selectedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceBright,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+            disabledSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             selectedContentColor = MaterialTheme.colorScheme.onSurface,
             selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
@@ -75,12 +137,12 @@ fun SwitchItem(
 }
 
 @Composable
-fun OptionSwitches(options: GameOptions, onChange: (GameOptions) -> Unit) {
+fun OptionSwitches(options: GameOptions, enabled: Boolean = true, onChange: (GameOptions) -> Unit) {
     val strings = LocalStrings.current
-    SwitchItem(strings.yahtzeeBonusOption, strings.yahtzeeBonusHint, options.yahtzeeBonus, 0, 2) {
+    SwitchItem(strings.yahtzeeBonusOption, strings.yahtzeeBonusHint, options.yahtzeeBonus, 0, 2, enabled) {
         onChange(options.copy(yahtzeeBonus = it))
     }
-    SwitchItem(strings.jokerOption, strings.jokerHint, options.joker, 1, 2) {
+    SwitchItem(strings.jokerOption, strings.jokerHint, options.joker, 1, 2, enabled) {
         onChange(options.copy(joker = it))
     }
 }

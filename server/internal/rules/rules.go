@@ -47,9 +47,9 @@ type Options struct {
 // Move is a scored box. ExtraYahtzee is the die face (1-6) when the roll was a
 // Yahtzee and the Yahtzee box was already used, otherwise 0.
 type Move struct {
-	Category     Category
-	Value        int
-	ExtraYahtzee int
+	Category     Category `json:"category"`
+	Value        int      `json:"value"`
+	ExtraYahtzee int      `json:"extraYahtzee,omitempty"`
 }
 
 // Sheet lists the moves of one player in the order they were made.
@@ -142,6 +142,18 @@ func (s Sheet) Play(o Options, m Move) (Sheet, error) {
 	return append(slices.Clone(s), m), nil
 }
 
+// Complete tells whether every box is used.
+func (s Sheet) Complete() bool { return len(s) == len(upper)+len(lower) }
+
+// Used lists the filled boxes, without their values.
+func (s Sheet) Used() []Category {
+	used := make([]Category, len(s))
+	for i, m := range s {
+		used[i] = m.Category
+	}
+	return used
+}
+
 func (s Sheet) Score(o Options) Score {
 	var r Score
 	extra := 0
@@ -162,7 +174,7 @@ func (s Sheet) Score(o Options) Score {
 		r.YahtzeeBonus = extra * yahtzeeBonusValue
 	}
 	r.Total = r.Upper + r.UpperBonus + r.Lower + r.YahtzeeBonus
-	r.Complete = len(s) == len(upper)+len(lower)
+	r.Complete = s.Complete()
 	return r
 }
 

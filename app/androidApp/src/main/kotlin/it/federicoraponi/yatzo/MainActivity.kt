@@ -1,5 +1,6 @@
 package it.federicoraponi.yatzo
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,17 +9,29 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : ComponentActivity() {
+    private lateinit var platform: Platform
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val passkeys = AndroidPasskeyClient(this)
-        val store = AndroidLocalStore(applicationContext)
-        setContent { App(BuildConfig.BASE_URL, passkeys, store, ::styleSystemBars) }
+        platform = object : AndroidPlatform(this, BuildConfig.BASE_URL) {
+            /** The app theme can differ from the system one. */
+            override fun onDarkTheme(dark: Boolean) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+        }
+        // After a rotation the link has already been used.
+        if (savedInstanceState == null) openInvite(intent)
+        setContent { App(platform) }
     }
 
-    /** The app theme can differ from the system one. */
-    private fun styleSystemBars(dark: Boolean) {
-        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
-        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openInvite(intent)
+    }
+
+    private fun openInvite(intent: Intent) {
+        intent.dataString?.let(::inviteCode)?.let { platform.invite = it }
     }
 }

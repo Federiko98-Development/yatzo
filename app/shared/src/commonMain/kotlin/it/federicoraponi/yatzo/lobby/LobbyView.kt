@@ -1,0 +1,121 @@
+package it.federicoraponi.yatzo.lobby
+
+import it.federicoraponi.yatzo.rules.Category
+import it.federicoraponi.yatzo.rules.GameOptions
+import it.federicoraponi.yatzo.rules.Move
+import it.federicoraponi.yatzo.rules.Sheet
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class Phase {
+    @SerialName("waiting") Waiting,
+    @SerialName("playing") Playing,
+    @SerialName("finished") Finished,
+    @SerialName("revealed") Revealed,
+}
+
+/** What the server lets this device see of a lobby. */
+@Serializable
+data class LobbyView(
+    val code: String,
+    val phase: Phase,
+    val options: GameOptions,
+    val host: Boolean,
+    val players: List<LobbyPlayer>,
+    val spectators: List<String> = emptyList(),
+    val current: String? = null,
+    val turn: Int,
+    val round: Int,
+    val last: LastMove? = null,
+    val contest: Contest? = null,
+    /** Boxes already used by the absent player that this host may score for. */
+    val standInUsed: List<Category>? = null,
+    val contests: List<ContestRecord> = emptyList(),
+) {
+    val currentPlayer get() = players.find { it.id == current }
+
+    /** Speaks for the host's phone, which may have more players. Null when the host only watches. */
+    val hostPlayer get() = players.find { it.host && !it.removed }
+    val mine get() = players.filter { it.mine && !it.removed }
+
+    fun player(id: String) = players.find { it.id == id }
+
+    fun sheet(player: LobbyPlayer) = Sheet(options, player.sheet.orEmpty())
+
+    /** Sheet of the last move without it, to check a correction. Null when this device cannot correct. */
+    fun sheetBeforeLast(): Sheet? {
+        val move = last?.takeIf { it.canCorrect } ?: return null
+        return move.used?.let { blindSheet(options, it) }
+            ?: player(move.player)?.sheet?.let { Sheet(options, it.dropLast(1)) }
+    }
+}
+
+/** Knows which boxes are used, not their values: enough to tell which scores are allowed. */
+fun blindSheet(options: GameOptions, used: List<Category>) = Sheet(options, used.map { Move(it, 0) })
+
+@Serializable
+data class LobbyPlayer(
+    val id: String,
+    val name: String,
+    val avatar: Int,
+    val mine: Boolean,
+    val host: Boolean,
+    val online: Boolean,
+    val removed: Boolean,
+    /** Null until the reveal, unless the player is on this device. */
+    val sheet: List<Move>? = null,
+)
+
+@Serializable
+data class LastMove(
+    val player: String,
+    val move: Move,
+    val version: Int,
+    val standIn: Boolean,
+    val canContest: Boolean,
+    val canCorrect: Boolean,
+    val used: List<Category>? = null,
+)
+
+@Serializable
+data class Contest(val by: String, val canAnswer: Boolean)
+
+@Serializable
+data class ContestRecord(val by: String, val player: String, val before: Move, val after: Move? = null)
+
+@Serializable
+data class LobbyPreview(
+    val code: String,
+    val phase: Phase,
+    val players: List<String>,
+    val full: Boolean,
+    val member: Boolean,
+)
+
+@Serializable
+data class LobbyQr(val link: String, val rows: List<String>)
+
+/** Sent to the server. Each type uses only some of the fields. */
+@Serializable
+data class LobbyAction(
+    val type: String,
+    val token: String? = null,
+    val player: String? = null,
+    val players: List<String>? = null,
+    val name: String? = null,
+    val avatar: Int? = null,
+    val options: GameOptions? = null,
+    val turn: Int? = null,
+    val version: Int? = null,
+    val move: Move? = null,
+)
+
+/** Final positions: equal totals share the same one. */
+fun ranking(view: LobbyView): List<Ranked> {
+    val totals = view.players.filterNot { it.removed }.map { it to view.sheet(it).score.total }
+    return totals.sortedByDescending { it.second }
+        .map { (player, total) -> Ranked(1 + totals.count { it.second > total }, player, total) }
+}
+
+data class Ranked(val position: Int, val player: LobbyPlayer, val total: Int)

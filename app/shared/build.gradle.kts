@@ -28,11 +28,13 @@ kotlin {
             implementation(libs.ktor.client.websockets)
             implementation(libs.coroutines.core)
             implementation(libs.serialization.json)
+            implementation(libs.lifecycle.runtime.compose)
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.coroutines.android)
             implementation(libs.activity.compose)
+            implementation(libs.codeScanner)
             implementation(libs.credentials)
             implementation(libs.credentials.playServices)
         }

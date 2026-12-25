@@ -1,9 +1,9 @@
 package it.federicoraponi.yatzo.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,17 +41,18 @@ import it.federicoraponi.yatzo.designsystem.DicePips
 import it.federicoraponi.yatzo.rules.Category
 import it.federicoraponi.yatzo.rules.Move
 import it.federicoraponi.yatzo.rules.Sheet
+import it.federicoraponi.yatzo.rules.needsJoker
 
 /** Panel to score one box: only the values that the rules allow. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ScoreSheet(sheet: Sheet, category: Category, onDismiss: () -> Unit, onPlay: (Move) -> Unit) {
-    val strings = LocalStrings.current
-    val canDeclare = sheet.isUsed(Category.Yahtzee)
-    var declared by remember { mutableStateOf(false) }
-    var face by remember { mutableIntStateOf(category.face ?: 0) }
-    var confirmingZero by remember { mutableStateOf(false) }
+    FullSheet(onDismiss) { ScoreEditor(sheet, category, onPlay) }
+}
 
+/** Bottom sheet that opens at full height and scrolls when needed. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FullSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
@@ -59,43 +60,65 @@ fun ScoreSheet(sheet: Sheet, category: Category, onDismiss: () -> Unit, onPlay: 
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ScoreEditor(sheet: Sheet, category: Category, onPlay: (Move) -> Unit) {
+    val strings = LocalStrings.current
+    val faces = sheet.extraYahtzeeFaces(category)
+    var declared by remember { mutableStateOf(false) }
+    var face by remember { mutableIntStateOf(faces.singleOrNull() ?: 0) }
+    var confirmingZero by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CategoryBadge(category, filled = true)
-                Column {
-                    Text(strings.name(category), style = MaterialTheme.typography.headlineSmallEmphasized)
+            CategoryBadge(category, filled = true)
+            Column {
+                Text(strings.name(category), style = MaterialTheme.typography.headlineSmallEmphasized)
+                Text(
+                    strings.description(category),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (faces.isNotEmpty() && !confirmingZero) {
+            SwitchItem(
+                if (category.needsJoker && sheet.options.joker) strings.useAsJoker else strings.anotherYahtzee,
+                strings.extraYahtzeeHint(faces.singleOrNull(), sheet.earnsYahtzeeBonus),
+                declared,
+                index = 0,
+                count = 1,
+            ) { declared = it }
+        }
+        when {
+            confirmingZero -> ZeroConfirmation(
+                strings.name(category),
+                onCancel = { confirmingZero = false },
+                onConfirm = { onPlay(Move(category, 0)) },
+            )
+            declared -> {
+                if (faces.size > 1) FacePicker(faces, face) { face = it }
+                if (sheet.options.joker && category.face == null && faces.size < 6) {
                     Text(
-                        strings.description(category),
+                        strings.jokerOtherFaces,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-            }
-            if (canDeclare && !confirmingZero) {
-                SwitchItem(
-                    strings.anotherYahtzee,
-                    strings.anotherYahtzeeHint(sheet.earnsYahtzeeBonus),
-                    declared,
-                    index = 0,
-                    count = 1,
-                ) { declared = it }
-            }
-            when {
-                confirmingZero -> ZeroConfirmation(
-                    strings.name(category),
-                    onCancel = { confirmingZero = false },
-                    onConfirm = { onPlay(Move(category, 0)) },
-                )
-                declared -> {
-                    FacePicker(face) { face = it }
-                    if (face != 0) ExtraYahtzee(sheet, category, face, onPlay)
+                if (face != 0) {
+                    val value = sheet.allowed(category, face).single()
+                    ScoreButton(value) { onPlay(Move(category, value, face)) }
                 }
-                else -> Values(sheet.allowed(category)) { value ->
-                    if (value == 0) confirmingZero = true else onPlay(Move(category, value))
-                }
+            }
+            else -> Values(sheet.allowed(category)) { value ->
+                if (value == 0) confirmingZero = true else onPlay(Move(category, value))
             }
         }
     }
@@ -106,14 +129,9 @@ fun ScoreSheet(sheet: Sheet, category: Category, onDismiss: () -> Unit, onPlay: 
 private fun Values(values: List<Int>, onPick: (Int) -> Unit) {
     val strings = LocalStrings.current
     val points = values.filter { it > 0 }
-    val large = ButtonDefaults.LargeContainerHeight
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (points.size == 1) {
-            Button(
-                { onPick(points.single()) },
-                ButtonDefaults.shapesFor(large),
-                Modifier.fillMaxWidth().heightIn(large),
-            ) { Text(strings.score(points.single()), style = ButtonDefaults.textStyleFor(large)) }
+            ScoreButton(points.single()) { onPick(points.single()) }
         } else {
             val compact = points.size > 6
             for (row in points.chunked(6)) {
@@ -172,12 +190,12 @@ private fun ValueRow(values: List<Int>, columns: Int, height: Dp, onPick: (Int) 
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FacePicker(selected: Int, onSelect: (Int) -> Unit) {
+private fun FacePicker(faces: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
     val strings = LocalStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(strings.whichFace, style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            for (face in 1..6) {
+            for (face in faces) {
                 ToggleButton(
                     checked = face == selected,
                     onCheckedChange = { onSelect(face) },
@@ -186,8 +204,8 @@ private fun FacePicker(selected: Int, onSelect: (Int) -> Unit) {
                         .heightIn(56.dp)
                         .semantics { contentDescription = strings.face(face) },
                     shapes = when (face) {
-                        1 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        6 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        faces.first() -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        faces.last() -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
                     contentPadding = PaddingValues(0.dp),
@@ -197,28 +215,12 @@ private fun FacePicker(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-/** The only value of a declared extra Yahtzee, or where it must go instead. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ExtraYahtzee(sheet: Sheet, category: Category, face: Int, onPlay: (Move) -> Unit) {
-    val strings = LocalStrings.current
+private fun ScoreButton(value: Int, onClick: () -> Unit) {
     val large = ButtonDefaults.LargeContainerHeight
-    AnimatedContent(sheet.allowed(category, face).firstOrNull() to face) { (value, chosen) ->
-        if (value != null) {
-            Button(
-                { onPlay(Move(category, value, chosen)) },
-                ButtonDefaults.shapesFor(large),
-                Modifier.fillMaxWidth().heightIn(large),
-            ) { Text(strings.score(value), style = ButtonDefaults.textStyleFor(large)) }
-        } else {
-            val match = Category.upper[chosen - 1]
-            Text(
-                if (sheet.isUsed(match)) strings.jokerUseLower else strings.jokerUseBox(strings.name(match)),
-                Modifier.fillMaxWidth().padding(8.dp),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+    Button(onClick, ButtonDefaults.shapesFor(large), Modifier.fillMaxWidth().heightIn(large)) {
+        Text(LocalStrings.current.score(value), style = ButtonDefaults.textStyleFor(large))
     }
 }
 

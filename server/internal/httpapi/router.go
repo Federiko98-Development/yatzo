@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
+	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
 	"github.com/Federiko98-Development/yatzo/server/internal/passkeys"
 	"github.com/Federiko98-Development/yatzo/server/internal/realtime"
 )
@@ -17,9 +18,13 @@ import (
 // Pinger reports whether the database answers. Nil means no database.
 type Pinger interface{ Ping(context.Context) error }
 
-func New(cfg config.Config, db Pinger) (http.Handler, error) {
+func New(cfg config.Config, db Pinger, lobbies *lobby.Hub) (http.Handler, error) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
+	// The client address comes from X-Forwarded-For only behind our own proxy.
+	if err := r.SetTrustedProxies([]string{"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7"}); err != nil {
+		return nil, err
+	}
 	r.Use(gin.Recovery(), logRequests, securityHeaders)
 
 	r.GET("/healthz", func(c *gin.Context) {
@@ -36,6 +41,8 @@ func New(cfg config.Config, db Pinger) (http.Handler, error) {
 	r.GET("/api/meta", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"version": cfg.Version, "minAndroidVersionCode": 1})
 	})
+
+	lobbies.Register(r, cfg.PublicURL)
 
 	if cfg.SpikeEnabled {
 		spike, err := passkeys.NewSpike(cfg.RPID, cfg.RPOrigins)

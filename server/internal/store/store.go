@@ -8,18 +8,27 @@ import (
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 type Store struct{ db *gorm.DB }
 
-// Open connects to PostgreSQL, retrying while the database container starts.
+// Open connects to PostgreSQL, retrying while the database container starts,
+// and brings the schema up to date.
 func Open(ctx context.Context, dsn string) (*Store, error) {
 	var lastErr error
 	for range 15 {
-		db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+		db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
+			TranslateError: true,
+			Logger:         logger.Default.LogMode(logger.Silent), // callers log the errors, without the query data
+		})
 		if err == nil {
 			s := &Store{db: db}
 			if err = s.Ping(ctx); err == nil {
+				if err := migrate(db); err != nil {
+					_ = s.Close()
+					return nil, fmt.Errorf("migrations: %w", err)
+				}
 				return s, nil
 			}
 			_ = s.Close()

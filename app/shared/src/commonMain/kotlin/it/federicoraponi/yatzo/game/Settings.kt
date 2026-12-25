@@ -17,6 +17,9 @@ data class Settings(
     val language: LanguageChoice = LanguageChoice.System,
     val dynamicColor: Boolean = false,
     val vibration: Boolean = true,
+    /** Name and avatar used in the last lobby. */
+    val name: String = "",
+    val avatar: Int = 0,
     /** Rules chosen for the last game, proposed again for the next one. */
     val lastOptions: GameOptions = GameOptions(),
 )

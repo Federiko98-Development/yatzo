@@ -1,6 +1,9 @@
 package it.federicoraponi.yatzo
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /** Small texts kept on the device. */
 interface LocalStore {
@@ -8,6 +11,29 @@ interface LocalStore {
     fun write(key: String, value: String)
 }
 
+/** What the app needs from the device it runs on. */
+abstract class Platform(val baseUrl: String, val passkeys: PasskeyClient, val store: LocalStore) {
+    /** Lobby code of the link that opened the app, until the app uses it. */
+    var invite: String? by mutableStateOf(null)
+
+    /** True when [scanCode] can read a QR code. */
+    abstract val canScan: Boolean
+
+    /** Text of a QR code, or null when the user gives up. */
+    abstract suspend fun scanCode(): String?
+
+    /** Opens the share menu, or copies the text where there is none. */
+    abstract fun share(text: String)
+
+    /** Matches the system bars to the theme in use. */
+    open fun onDarkTheme(dark: Boolean) {}
+}
+
 /** Handles the system back gesture, or the browser's back button. */
 @Composable
 expect fun BackHandler(onBack: () -> Unit)
+
+private val inviteLink = Regex("/j/([A-Za-z0-9]{6})/?$")
+
+/** The lobby code in a link such as https://host/j/ABC234, or null. */
+fun inviteCode(link: String): String? = inviteLink.find(link)?.groupValues?.get(1)?.uppercase()

@@ -5,10 +5,6 @@ import androidx.compose.ui.window.ComposeViewport
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    ComposeViewport(viewportContainerId = "app") {
-        App(baseUrl = pageOrigin(), passkeys = WebPasskeyClient(), store = WebLocalStore())
-    }
+    val platform = WebPlatform()
+    ComposeViewport(viewportContainerId = "app") { App(platform) }
 }
-
-@OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
-private fun pageOrigin(): String = js("window.location.origin")

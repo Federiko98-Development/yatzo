@@ -80,7 +80,7 @@ Layout pensato prima per telefoni da 360 dp in su; tabellone e schermi larghi ha
 | Chance | 5–30 |
 
 - **Bonus alto:** +35 se la serie alta arriva almeno a 63.
-- **Yahtzee successivi:** da un solo numero l'app non può sempre capire che era uno Yahtzee. Quando la tua casella Yahtzee è già occupata compare quindi "Era un altro Yahtzee" con la scelta della faccia. Se il valore lo implica (es. 30 nei Sei), si attiva da solo.
+- **Yahtzee successivi:** da un solo numero l'app non può sempre capire che era uno Yahtzee. Quando la casella Yahtzee è già occupata compare "Era un altro Yahtzee", ma solo nelle caselle dove può valere e solo con le facce ammesse. Su Full e scale si chiama "Usa come Joker".
 - **Bonus +100:** solo se l'opzione è attiva e la casella Yahtzee contiene 50. Con 0 niente bonus.
 - **Joker attivo** (vale anche se la casella Yahtzee contiene 0):
   1. Se la casella alta di quella faccia è libera, si deve usare quella.
@@ -131,7 +131,7 @@ Il tuo Java predefinito è l'11: fisseremo la build sul JDK 21, già installato.
 ### Tempo reale
 
 - Il server decide tutto: turno, validità, segretezza. Salva nel database e solo dopo avvisa i telefoni.
-- Ogni evento ha un numero progressivo. Ogni giocata ha un ID, così un doppio invio non segna due volte.
+- A ogni cambiamento il server manda a ciascun telefono **lo stato completo già filtrato**: è piccolo, e non c'è nulla da ricostruire dopo una disconnessione. Ogni azione indica il turno a cui si riferisce, così un doppio invio non segna due volte.
 - I telefoni si bloccano tra un turno e l'altro, quindi **riconnettersi è la normalità**: al ritorno si riceve lo stato completo aggiornato.
 - Se l'host resta scollegato per 60 secondi, il ruolo passa al giocatore collegato da più tempo.
 - Una sola istanza del server; dopo un riavvio le partite riprendono dal database.
@@ -144,7 +144,6 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 
 | Metodo | Percorso | Scopo |
 |---|---|---|
-| POST | `/api/identity` | Crea identità anonima |
 | POST | `/api/auth/otp/request`, `/verify` | Codice via email: registrazione, accesso, recupero |
 | POST | `/api/auth/passkey/{register,login}/{begin,finish}` | Passkey |
 | GET/DELETE | `/api/auth/passkeys` | Gestione passkey |
@@ -155,10 +154,12 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 | GET | `/api/games`, `/api/games/{id}`, `/api/stats` | Storico e statistiche |
 | POST | `/api/games/import` | Importa partite ospite |
 | GET | `/api/meta`, `/healthz` | Versione minima dell'app, stato |
+| GET | `/api/lobbies/{code}/qr` | Link d'invito e QR, disegnato dall'app |
 | GET | `/ws/lobbies/{code}` | Canale in tempo reale |
 
-- **Dal telefono:** `player.add/remove`, `order.set`, `options.set`, `game.start`, `move.submit`, `move.correct`, `contest.open`, `contest.resolve`, `turn.skip`, `reaction.send`, `game.reveal`, `rematch.create`.
-- **Dal server:** `snapshot`, `presence`, `turn.changed`, `move.recorded`, `move.corrected`, `contest.opened/resolved`, `reaction`, `host.changed`, `game.revealed`, `rematch.created`, `error`.
+- **Identità:** il telefono genera un token segreto e lo conserva; il server ne usa solo l'hash. Nelle richieste sta in `Authorization: Bearer`, sul WebSocket nel primo messaggio (`hello`).
+- **Dal telefono:** `player.add`, `player.remove`, `leave`, `move`, `correct`, `contest`, `contest.confirm`, `ping`; solo l'host: `options.set`, `order.set`, `order.shuffle`, `start`, `skip`, `reveal`. In fase 4: reazioni e rivincita.
+- **Dal server:** `snapshot` (tutto lo stato visibile a quel telefono), `error`, `pong`.
 - **Turno saltato:** la casella resta da riempire; il giocatore recupera i turni persi alla fine. Se non torna, l'host può segnare per lui o rimuoverlo.
 - **Contestazione:** una per persona su ogni versione della giocata, per evitare abusi. L'host può chiuderla se chi ha segnato non risponde.
 
@@ -167,14 +168,10 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 | Tabella | Contenuto |
 |---|---|
 | `users` | email, nome, avatar, lingua |
-| `identities` | dispositivo anonimo, hash del token, eventuale utente |
 | `passkeys` | credenziale, chiave pubblica, contatore, nome |
 | `otp_codes` | hash, scopo, scadenza, tentativi |
 | `sessions` | hash del token, scadenza |
-| `lobbies` | codice, host, stato, opzioni, lobby precedente (rivincita) |
-| `players` | lobby, identità che lo controlla, utente, nome, ordine, stato |
-| `moves` | giocatore, casella, valore, Yahtzee extra, versione, chi l'ha inserita, ID univoco |
-| `contests` | giocata, chi contesta, esito |
+| `lobbies` | una riga per lobby: codice, scadenza e stato completo in JSONB (giocatori, giocate, contestazioni) |
 | `solo_games` | partite ospite importate |
 
 - Migrazioni SQL versionate, non `AutoMigrate`, per non rischiare modifiche impreviste ai dati reali.
@@ -225,7 +222,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 |---|---|---|
 | **0. Fondamenta** | Struttura, CI, deploy minimo sul dominio, prove tecniche | Su iPhone, Android web e APK funzionano testo, WebSocket e passkey di prova, dal dominio reale |
 | **1. Regole e ospite** (fatta) | Regole Kotlin + Go, tema Expressive, partita ospite, IT/EN | I casi condivisi passano in entrambi i linguaggi; partita completa in modalità aereo su Android |
-| **2. Lobby** | Codice, QR, turni, avvisi, contestazioni, rivelazione, riconnessione | 4 dispositivi completano una partita con blocchi schermo e cambio host; i test di segretezza passano |
+| **2. Lobby** (fatta) | Codice, QR, turni, avvisi, contestazioni, rivelazione, riconnessione | 4 dispositivi completano una partita con blocchi schermo e cambio host; i test di segretezza passano |
 | **3. Account** | OTP, passkey, recupero, import, eliminazione | Registrazione su Android, accesso sul web, recupero via email |
 | **4. Extra** | Storico, statistiche, rivincita, reazioni, tabellone | Ogni funzione provata su Android e web |
 | **5. Rifinitura** | Accessibilità, prestazioni, ripristino backup, guida | Backup ripristinato davvero; release 1.0 installata |

@@ -15,6 +15,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
+	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
 )
 
 type brokenDB struct{}
@@ -37,7 +38,7 @@ func newServer(t *testing.T, db Pinger) *httptest.Server {
 		PublicURL: "http://localhost", RPID: "localhost", RPOrigins: []string{"http://localhost"},
 		WebDir: dir, Version: "abc", SpikeEnabled: true,
 		AndroidPackage: "it.example", AndroidFingerprints: []string{"AA:BB"},
-	}, db)
+	}, db, lobby.NewHub(lobby.NewMemoryStore()))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,255 @@
+package it.federicoraponi.yatzo.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import it.federicoraponi.yatzo.designsystem.BoxBadge
+import it.federicoraponi.yatzo.designsystem.TurningShape
+import it.federicoraponi.yatzo.rules.Category
+import it.federicoraponi.yatzo.rules.Sheet
+import it.federicoraponi.yatzo.rules.UPPER_BONUS
+import it.federicoraponi.yatzo.rules.UPPER_BONUS_THRESHOLD
+import it.federicoraponi.yatzo.rules.YAHTZEE_BONUS
+import it.federicoraponi.yatzo.rules.YAHTZEE_VALUE
+import kotlinx.coroutines.delay
+
+data class Cheer(val title: String, val points: Int)
+
+/** What to celebrate after a move, if anything. */
+fun cheerFor(before: Sheet, after: Sheet, strings: Strings): Cheer? {
+    val scored = after.moves.last()
+    return when {
+        scored.category == Category.Yahtzee && scored.value > 0 -> Cheer(strings.yahtzeeCheer, YAHTZEE_VALUE)
+        scored.extraYahtzee != 0 && after.earnsYahtzeeBonus -> Cheer(strings.yahtzeeCheer, YAHTZEE_BONUS)
+        after.score.upperBonus > before.score.upperBonus -> Cheer(strings.bonusCheer, UPPER_BONUS)
+        else -> null
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun TotalCard(sheet: Sheet, note: String? = null) {
+    val strings = LocalStrings.current
+    val score = sheet.score
+    val total by animateIntAsState(score.total, MaterialTheme.motionScheme.slowEffectsSpec())
+    val colors = MaterialTheme.colorScheme
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLargeIncreased,
+        colors = CardDefaults.cardColors(
+            containerColor = if (score.complete) colors.tertiaryContainer else colors.primaryContainer,
+            contentColor = if (score.complete) colors.onTertiaryContainer else colors.onPrimaryContainer,
+        ),
+    ) {
+        Column(Modifier.padding(24.dp)) {
+            Text(
+                if (score.complete) strings.gameOver else strings.total,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+            )
+            Text(
+                "$total",
+                Modifier.semantics { contentDescription = "${score.total}" },
+                style = MaterialTheme.typography.displayLargeEmphasized,
+            )
+            if (note != null) Text(note, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(16.dp))
+            UpperBonus(sheet)
+            if (score.yahtzeeBonus > 0) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.SpaceBetween) {
+                    Text(strings.yahtzeeBonus, style = MaterialTheme.typography.labelLargeEmphasized)
+                    Text("+${score.yahtzeeBonus}", style = MaterialTheme.typography.labelLargeEmphasized)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UpperBonus(sheet: Sheet) {
+    val strings = LocalStrings.current
+    val score = sheet.score
+    val open = Category.upper.filterNot(sheet::isUsed)
+    val missing = UPPER_BONUS_THRESHOLD - score.upper
+    val progress by animateFloatAsState(
+        (score.upper.toFloat() / UPPER_BONUS_THRESHOLD).coerceAtMost(1f),
+        MaterialTheme.motionScheme.slowSpatialSpec(),
+    )
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Text(strings.upperBonus, style = MaterialTheme.typography.labelLargeEmphasized)
+        Text("${score.upper}/$UPPER_BONUS_THRESHOLD", style = MaterialTheme.typography.labelLargeEmphasized)
+    }
+    LinearWavyProgressIndicator(
+        progress = { progress.coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        color = LocalContentColor.current,
+        trackColor = LocalContentColor.current.copy(alpha = 0.2f),
+    )
+    Text(
+        when {
+            missing <= 0 -> strings.upperBonusReached
+            open.sumOf { 5 * it.face!! } < missing -> strings.upperBonusLost
+            else -> strings.upperBonusMissing(missing, open.size)
+        },
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+/** The two halves of the sheet, side by side when [wide]. Without [onPick] it is read only. */
+@Composable
+fun Sections(sheet: Sheet, wide: Boolean, onPick: ((Category) -> Unit)?) {
+    val strings = LocalStrings.current
+    if (wide) {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Section(strings.upperSection, Category.upper, sheet, Modifier.weight(1f), onPick)
+            Section(strings.lowerSection, Category.lower, sheet, Modifier.weight(1f), onPick)
+        }
+    } else {
+        Section(strings.upperSection, Category.upper, sheet, onPick = onPick)
+        Section(strings.lowerSection, Category.lower, sheet, onPick = onPick)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Section(
+    title: String,
+    categories: List<Category>,
+    sheet: Sheet,
+    modifier: Modifier = Modifier,
+    onPick: ((Category) -> Unit)?,
+) {
+    val strings = LocalStrings.current
+    val colors = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        SectionTitle(title)
+        categories.forEachIndexed { index, category ->
+            val move = sheet[category]
+            SegmentedListItem(
+                onClick = { onPick?.invoke(category) },
+                modifier = Modifier.semantics {
+                    contentDescription = "${strings.name(category)}, ${move?.value ?: strings.free}"
+                },
+                enabled = move == null && onPick != null,
+                shapes = ListItemDefaults.segmentedShapes(index, categories.size),
+                verticalAlignment = Alignment.CenterVertically,
+                colors = ListItemDefaults.segmentedColors(
+                    containerColor = colors.surfaceBright,
+                    disabledContainerColor = if (move == null) colors.surfaceBright else colors.surfaceContainerHighest,
+                    disabledContentColor = colors.onSurface,
+                    disabledTrailingContentColor = if (move == null) colors.onSurfaceVariant else colors.primary,
+                ),
+                leadingContent = { CategoryBadge(category, filled = move != null) },
+                trailingContent = {
+                    Text(
+                        move?.value?.toString() ?: "–",
+                        Modifier.clearAndSetSemantics {},
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                    )
+                },
+            ) {
+                Text(
+                    strings.name(category),
+                    Modifier.clearAndSetSemantics {},
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CategoryBadge(category: Category, filled: Boolean) {
+    val symbol = when (category) {
+        Category.ThreeOfAKind -> "3×"
+        Category.FourOfAKind -> "4×"
+        Category.FullHouse -> "3+2"
+        Category.SmallStraight -> "1–4"
+        Category.LargeStraight -> "1–5"
+        Category.Yahtzee -> "5×"
+        else -> "?"
+    }
+    BoxBadge(category.face, symbol, filled)
+}
+
+/** Short celebration, closed by a tap or after a moment. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun CheerOverlay(cheer: Cheer?, onDone: () -> Unit) {
+    var shown by remember { mutableStateOf(cheer) }
+    LaunchedEffect(cheer) {
+        if (cheer == null) return@LaunchedEffect
+        shown = cheer
+        delay(2_200)
+        onDone()
+    }
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        visible = cheer != null,
+        enter = scaleIn(motion.slowSpatialSpec(), initialScale = 0.3f) + fadeIn(motion.fastEffectsSpec()),
+        exit = scaleOut(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+    ) {
+        Box(
+            Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDone),
+            contentAlignment = Alignment.Center,
+        ) {
+            val colors = MaterialTheme.colorScheme
+            TurningShape(320.dp, colors.tertiary) {
+                Column(
+                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        (cheer ?: shown)?.title.orEmpty(),
+                        color = colors.onTertiary,
+                        style = MaterialTheme.typography.displaySmallEmphasized,
+                    )
+                    Text(
+                        "+${(cheer ?: shown)?.points}",
+                        color = colors.onTertiary,
+                        style = MaterialTheme.typography.displayMediumEmphasized,
+                    )
+                }
+            }
+        }
+    }
+}

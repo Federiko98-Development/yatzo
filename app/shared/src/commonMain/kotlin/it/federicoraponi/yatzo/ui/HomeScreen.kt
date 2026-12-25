@@ -13,11 +13,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -41,7 +38,16 @@ import it.federicoraponi.yatzo.game.SettingsStore
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun HomeScreen(games: GuestGames, settings: SettingsStore, onGame: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(
+    games: GuestGames,
+    settings: SettingsStore,
+    lobbyCode: String?,
+    onGame: () -> Unit,
+    onLobby: () -> Unit,
+    onCreate: () -> Unit,
+    onJoin: () -> Unit,
+    onSettings: () -> Unit,
+) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
     var choosing by remember { mutableStateOf(false) }
@@ -58,8 +64,8 @@ fun HomeScreen(games: GuestGames, settings: SettingsStore, onGame: () -> Unit, o
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TurningShape(200.dp, colors.primaryContainer) {
-                DicePips(5, 84.dp, color = colors.onPrimaryContainer)
+            TurningShape(168.dp, colors.primaryContainer) {
+                DicePips(5, 70.dp, color = colors.onPrimaryContainer)
             }
             Spacer(Modifier.heightIn(min = 24.dp))
             Text("Yatzo", style = MaterialTheme.typography.displayLargeEmphasized)
@@ -70,8 +76,16 @@ fun HomeScreen(games: GuestGames, settings: SettingsStore, onGame: () -> Unit, o
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.heightIn(min = 40.dp))
+            if (lobbyCode != null) {
+                BigButton(strings.backToLobby(lobbyCode), onClick = onLobby)
+                Spacer(Modifier.heightIn(min = 12.dp))
+            }
+            BigButton(strings.createLobby, main = lobbyCode == null, onClick = onCreate)
+            Spacer(Modifier.heightIn(min = 12.dp))
+            BigButton(strings.joinLobby, main = false, onClick = onJoin)
+            SectionTitle(strings.solo, Modifier.align(Alignment.Start).padding(top = 8.dp))
             if (inProgress) {
-                BigButton(strings.resume, main = true, onClick = onGame)
+                BigButton(strings.resume, main = false, onClick = onGame)
                 Text(
                     strings.progress(current.moves.size, current.score.total),
                     Modifier.padding(top = 8.dp, bottom = 16.dp),
@@ -79,7 +93,7 @@ fun HomeScreen(games: GuestGames, settings: SettingsStore, onGame: () -> Unit, o
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            BigButton(strings.quickGame, main = !inProgress) { choosing = true }
+            BigButton(strings.quickGame, main = false) { choosing = true }
             if (current != null && !inProgress) {
                 Spacer(Modifier.heightIn(min = 12.dp))
                 BigButton(strings.lastGame, main = false, onClick = onGame)
@@ -104,16 +118,6 @@ fun HomeScreen(games: GuestGames, settings: SettingsStore, onGame: () -> Unit, o
             onGame()
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun BigButton(text: String, main: Boolean, onClick: () -> Unit) {
-    val height = ButtonDefaults.MediumContainerHeight
-    val modifier = Modifier.fillMaxWidth().heightIn(height)
-    val label = @Composable { Text(text, style = ButtonDefaults.textStyleFor(height)) }
-    if (main) Button(onClick, ButtonDefaults.shapesFor(height), modifier) { label() }
-    else FilledTonalButton(onClick, ButtonDefaults.shapesFor(height), modifier) { label() }
 }
 
 /** Rules of the next game, then start. Used by the home and by a running game. */
@@ -144,7 +148,7 @@ fun NewGameSheet(games: GuestGames, settings: SettingsStore, onDismiss: () -> Un
                 )
             }
             Spacer(Modifier.heightIn(min = 16.dp))
-            BigButton(strings.start, main = true) {
+            BigButton(strings.start) {
                 settings.update { copy(lastOptions = options) }
                 games.start(options)
                 onStarted()

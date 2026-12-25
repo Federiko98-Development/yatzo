@@ -34,6 +34,31 @@ class WebLocalStore : LocalStore {
     override fun write(key: String, value: String) = writeLocal(key, value)
 }
 
+private fun pageOrigin(): String = js("window.location.origin")
+
+private fun pagePath(): String = js("window.location.pathname")
+
+private fun clearPath() {
+    js("window.history.replaceState(null, '', '/')")
+}
+
+private fun shareText(text: String) {
+    js("{ if (navigator.share) navigator.share({ url: text }).catch(function () {}); else navigator.clipboard.writeText(text); }")
+}
+
+class WebPlatform : Platform(pageOrigin(), WebPasskeyClient(), WebLocalStore()) {
+    init {
+        invite = inviteCode(pagePath())
+        clearPath()
+    }
+
+    override val canScan = false
+
+    override suspend fun scanCode(): String? = null
+
+    override fun share(text: String) = shareText(text)
+}
+
 /** One page listener for the whole session; [current] is the screen that wants the back button. */
 private object BrowserBack {
     var current: (() -> Unit)? = null
