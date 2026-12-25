@@ -1,0 +1,92 @@
+# Production stack for Portainer. The pipeline replaces e1b809537986fc2cb122f9c69dde0231196324ca and
+# publishes this file on the "deploy" branch, which Portainer follows.
+services:
+  app:
+    image: ghcr.io/federiko98-development/yatzo:e1b809537986fc2cb122f9c69dde0231196324ca
+    restart: unless-stopped
+    ports:
+      - "${YATZO_PORT:-8020}:8080"
+    environment:
+      YATZO_PUBLIC_URL: ${YATZO_PUBLIC_URL:-https://yatzo.federicoraponi.it}
+      YATZO_DATABASE_URL: "host=db user=yatzo password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD} dbname=yatzo sslmode=disable"
+      YATZO_ANDROID_CERT_SHA256: ${YATZO_ANDROID_CERT_SHA256:-}
+      YATZO_SPIKE: ${YATZO_SPIKE:-true} # phase 0 only
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: yatzo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: yatzo
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yatzo -d yatzo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: yatzo
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGDATABASE: yatzo
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-r2:backup-server/yatzo}
+      TZ: Europe/Rome
+    entrypoint: ["/bin/sh", "-c"]
+    # Runs at start and every night at 03:00: dump, local copy, copy on Cloudflare R2.
+    # One file per day of the month (yatzo-01 … yatzo-31): each one replaces last
+    # month's, and only once the new dump is complete.
+    command:
+      - |
+        set -e
+        apk add --no-cache rclone tzdata
+        cat > /usr/local/bin/backup <<'EOF'
+        #!/bin/sh
+        set -e
+        name="yatzo-$$(date +%d).dump"
+        pg_dump -Fc -f "/backups/$$name.part"
+        mv "/backups/$$name.part" "/backups/$$name"
+        rclone copyto "/backups/$$name" "$$RCLONE_REMOTE/$$name"
+        touch /backups/last-success
+        echo "$$(date '+%F %T') saved $$name locally and on $$RCLONE_REMOTE"
+        EOF
+        chmod +x /usr/local/bin/backup
+        echo '0 3 * * * /usr/local/bin/backup > /proc/1/fd/1 2>&1' > /etc/crontabs/root
+        backup || echo "BACKUP FAILED, next attempt at 03:00" >&2
+        exec crond -f -d 8
+    volumes:
+      - backups:/backups
+      # Shared with the other stacks on the server.
+      - ${RCLONE_CONF:-/opt/backup_secrets/rclone.conf}:/root/.config/rclone/rclone.conf:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    # Unhealthy in Portainer when no backup has succeeded in the last 26 hours.
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups/last-success -mmin -1560 | grep -q ."]
+      interval: 1m
+      timeout: 5s
+      retries: 2
+    stop_grace_period: 1s
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+volumes:
+  db:
+  backups:
