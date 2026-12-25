@@ -39,6 +39,21 @@ Servono JDK 21, Go 1.27, Android SDK e Docker.
 
 Variabili dello stack: [deploy/.env.example](deploy/.env.example).
 
+## Backup
+
+Il servizio `backup` salva il database all'avvio e ogni notte alle 03:00, in locale e su Cloudflare R2: un file per giorno del mese (`yatzo-01.dump` … `yatzo-31.dump`), quindi circa un mese di storico.
+
+```bash
+# Backup immediato
+docker exec yatzo-backup-1 backup
+
+# Ripristino in un database nuovo, senza toccare quello in uso (esempio: giorno 25)
+docker exec yatzo-backup-1 createdb yatzo_restored
+docker exec yatzo-backup-1 pg_restore --exit-on-error -d yatzo_restored /backups/yatzo-25.dump
+```
+
+Dopo aver controllato i dati, si rinominano i database a app ferma.
+
 ## Licenza
 
 [MIT](LICENSE)

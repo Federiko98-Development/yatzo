@@ -194,7 +194,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 ## 8. Deploy
 
 - **Server:** Portainer Community su Docker, x86-64.
-- **Stack `yatzo`:** `yatzo-app`, `postgres:18-alpine` e un backup al giorno, conservato per circa un mese. L'app pubblica la porta **8020** e NPM la inoltra. Il database non pubblica porte.
+- **Stack `yatzo`:** `yatzo-app`, `postgres:18-alpine` e un backup ogni notte alle 03:00, copiato con rclone su Cloudflare R2 e conservato per circa un mese. Se l'ultimo riuscito ha più di 26 ore, Portainer segnala il container come non sano. L'app pubblica la porta **8020** e NPM la inoltra. Il database non pubblica porte.
 - **NPM:** nuovo host `yatzo.federicoraponi.it` verso la porta 8020, certificato Let's Encrypt, HTTPS forzato, **supporto WebSocket attivo**.
 - **Segreti:** variabili d'ambiente in Portainer, mai nel repository.
 - **CI:** ogni push o PR esegue i test. Ogni push su `main` con test verdi va online (web e server). L'APK firmato esce nelle release GitHub quando si crea un tag `v*`.
