@@ -4,7 +4,9 @@ package config
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"net/mail"
 	"net/url"
 	"os"
 	"strings"
@@ -23,7 +25,10 @@ type Config struct {
 	AndroidPackage      string
 	AndroidFingerprints []string // SHA-256, colon separated upper-case hex
 
-	SpikeEnabled bool // exposes the phase 0 test endpoints
+	// Mail server for the sign-in codes. Without a host there are no new accounts.
+	SMTPHost, SMTPPort, SMTPUser, SMTPPassword string
+	SMTPSecurity                               string // starttls, tls or none
+	SMTPFrom                                   mail.Address
 }
 
 func Load(version string) (Config, error) {
@@ -33,7 +38,10 @@ func Load(version string) (Config, error) {
 		DatabaseURL:    os.Getenv("YATZO_DATABASE_URL"),
 		WebDir:         env("YATZO_WEB_DIR", "web"),
 		AndroidPackage: env("YATZO_ANDROID_PACKAGE", "it.federicoraponi.yatzo"),
-		SpikeEnabled:   os.Getenv("YATZO_SPIKE") == "true",
+		SMTPHost:       os.Getenv("YATZO_SMTP_HOST"),
+		SMTPPort:       env("YATZO_SMTP_PORT", "587"),
+		SMTPUser:       os.Getenv("YATZO_SMTP_USER"),
+		SMTPPassword:   os.Getenv("YATZO_SMTP_PASSWORD"),
 		Version:        version,
 	}
 
@@ -46,6 +54,32 @@ func Load(version string) (Config, error) {
 	}
 	c.RPID = u.Hostname()
 	c.RPOrigins = []string{c.PublicURL}
+
+	security := "starttls"
+	if c.SMTPPort == "465" {
+		security = "tls"
+	}
+	c.SMTPSecurity = env("YATZO_SMTP_SECURITY", security)
+	switch c.SMTPSecurity {
+	case "starttls", "tls":
+	case "none":
+		if c.SMTPPassword != "" {
+			return c, errors.New("YATZO_SMTP_SECURITY=none would send the mail password in clear: use encryption or no password")
+		}
+	default:
+		return c, fmt.Errorf("YATZO_SMTP_SECURITY must be starttls, tls or none, got %q", c.SMTPSecurity)
+	}
+
+	if c.SMTPHost != "" {
+		from, err := mail.ParseAddress(env("YATZO_SMTP_FROM", c.SMTPUser))
+		if err != nil {
+			return c, fmt.Errorf("YATZO_SMTP_FROM must be an email address: %w", err)
+		}
+		if from.Name == "" {
+			from.Name = "Yatzo"
+		}
+		c.SMTPFrom = *from
+	}
 
 	for _, raw := range strings.Split(os.Getenv("YATZO_ANDROID_CERT_SHA256"), ",") {
 		raw = strings.TrimSpace(raw)

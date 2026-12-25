@@ -32,6 +32,8 @@ data class LobbyView(
     /** Boxes already used by the absent player that this host may score for. */
     val standInUsed: List<Category>? = null,
     val contests: List<ContestRecord> = emptyList(),
+    /** Code of the rematch, when someone has asked for it. */
+    val next: String? = null,
 ) {
     val currentPlayer get() = players.find { it.id == current }
 
@@ -42,13 +44,6 @@ data class LobbyView(
     fun player(id: String) = players.find { it.id == id }
 
     fun sheet(player: LobbyPlayer) = Sheet(options, player.sheet.orEmpty())
-
-    /** Sheet of the last move without it, to check a correction. Null when this device cannot correct. */
-    fun sheetBeforeLast(): Sheet? {
-        val move = last?.takeIf { it.canCorrect } ?: return null
-        return move.used?.let { blindSheet(options, it) }
-            ?: player(move.player)?.sheet?.let { Sheet(options, it.dropLast(1)) }
-    }
 }
 
 /** Knows which boxes are used, not their values: enough to tell which scores are allowed. */
@@ -75,7 +70,10 @@ data class LastMove(
     val standIn: Boolean,
     val canContest: Boolean,
     val canCorrect: Boolean,
+    /** The other boxes of an absent player, when the host may correct. */
     val used: List<Category>? = null,
+    /** Set when an older move has been corrected. */
+    val before: Move? = null,
 )
 
 @Serializable
@@ -96,6 +94,10 @@ data class LobbyPreview(
 @Serializable
 data class LobbyQr(val link: String, val rows: List<String>)
 
+/** A short phrase of the app. The avatar is -1 for who only watches. */
+@Serializable
+data class Reaction(val name: String, val avatar: Int, val reaction: Int)
+
 /** Sent to the server. Each type uses only some of the fields. */
 @Serializable
 data class LobbyAction(
@@ -108,7 +110,9 @@ data class LobbyAction(
     val options: GameOptions? = null,
     val turn: Int? = null,
     val version: Int? = null,
+    val box: Category? = null,
     val move: Move? = null,
+    val reaction: Int? = null,
 )
 
 /** Final positions: equal totals share the same one. */

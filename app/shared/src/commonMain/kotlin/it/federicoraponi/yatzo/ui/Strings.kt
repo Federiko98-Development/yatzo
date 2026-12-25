@@ -9,10 +9,8 @@ interface Strings {
     val cancel: String
     val settings: String
 
-    val tagline: String
     val quickGame: String
     val resume: String
-    val lastGame: String
     fun progress(boxes: Int, total: Int): String
     fun best(total: Int): String
 
@@ -58,10 +56,22 @@ interface Strings {
     val dynamicColor: String
     val dynamicColorHint: String
     val vibration: String
-    val technicalTests: String
-    val technicalTestsHint: String
 
-    val solo: String
+    /** What the logo says when it is tapped too much, by number of taps. */
+    val logoComplaints: Map<Int, String>
+    val goldenDie: String
+    val goldenFound: String
+    val roll: String
+    val newTurn: String
+    val rollDice: String
+    val backToSheet: String
+    fun rollNumber(number: Int): String
+    val holdHint: String
+    fun die(face: Int, held: Boolean): String
+
+    val endGame: String
+    val endGameQuestion: String
+    val newLobby: String
     val createLobby: String
     val joinLobby: String
     fun backToLobby(code: String): String
@@ -84,7 +94,9 @@ interface Strings {
     fun players(count: Int): String
     val turnOrderHint: String
     val shuffle: String
+    val reorderHint: String
     fun moveUp(name: String): String
+    fun moveDown(name: String): String
     fun remove(name: String): String
     fun removeQuestion(name: String): String
     val addPlayer: String
@@ -119,7 +131,11 @@ interface Strings {
     val contestPause: String
     val confirmMove: String
     val correct: String
-    val correctTitle: String
+    fun fixTitle(box: String, value: Int): String
+    val fixRefused: String
+    val tapToFix: String
+    val showMove: String
+    fun wasBefore(box: String, value: Int): String
     val allDone: String
     val reveal: String
     fun waitingReveal(name: String): String
@@ -135,6 +151,52 @@ interface Strings {
     /** Message for an error code of the server. */
     fun error(code: String): String
 
+    val languageTag: String
+    val profile: String
+    val account: String
+    val accountHint: String
+    val email: String
+    val sendCode: String
+    val signInWithPasskey: String
+    val code: String
+    val signIn: String
+    val changeEmail: String
+    val signedInHint: String
+    val passkeyHint: String
+    val addPasskey: String
+    val removePasskey: String
+    val removePasskeyQuestion: String
+    val signOut: String
+    val deleteAccount: String
+    val deleteQuestion: String
+    val importQuestion: String
+    val importYes: String
+    val importNo: String
+    val history: String
+    val gamesTitle: String
+    val noGames: String
+    val historyHint: String
+    val showMore: String
+    val recordTile: String
+    val averageTile: String
+    val winsTile: String
+    val yahtzeeTile: String
+    val bonusTile: String
+    val soloGame: String
+    val deletedPlayer: String
+    val rematch: String
+    val joinRematch: String
+    val react: String
+    val scanToWatch: String
+    val board: String
+    val useAsBoard: String
+    fun codeSent(email: String): String
+    fun passkeyOf(date: String): String
+    fun wonOf(players: Int): String
+    fun placeOf(position: Int, players: Int): String
+    /** Same number and order on the server and in every language. */
+    val reactions: List<String>
+
     fun name(category: Category): String
     fun description(category: Category): String
 }
@@ -144,10 +206,8 @@ object ItalianStrings : Strings {
     override val cancel = "Annulla"
     override val settings = "Impostazioni"
 
-    override val tagline = "Tu tiri i dadi, Yatzo tiene i punti."
     override val quickGame = "Partita veloce"
     override val resume = "Riprendi la partita"
-    override val lastGame = "Vedi l'ultima partita"
     override fun progress(boxes: Int, total: Int) = "$boxes caselle su 13 · $total punti"
     override fun best(total: Int) = "Il tuo record: $total"
 
@@ -196,10 +256,32 @@ object ItalianStrings : Strings {
     override val dynamicColor = "Colori dinamici"
     override val dynamicColorHint = "Presi dallo sfondo del telefono"
     override val vibration = "Vibrazione"
-    override val technicalTests = "Prove tecniche"
-    override val technicalTestsHint = "Connessione e passkey di prova"
 
-    override val solo = "Da solo"
+    override val logoComplaints = mapOf(
+        6 to "Hai finito?",
+        12 to "Premere più forte non alza il punteggio",
+        18 to "Ora capisco perché perdi sempre",
+        24 to "Basta. Trovati un altro dado",
+        28 to "Sono tornato solo perché ci abito",
+        40 to "Ti ho dato cinque dadi e tocchi ancora me",
+        52 to "Gli altri stanno giocando. Senza di te",
+        64 to "Tanta costanza, per questo",
+        78 to "Ormai è un problema tuo",
+        90 to "Altri dieci e mi arrendo",
+    )
+    override val goldenDie = "Dado d'oro"
+    override val goldenFound = "Hai vinto. È oro, anche nelle lobby"
+    override val roll = "Tira"
+    override val newTurn = "Nuovo turno"
+    override val rollDice = "Tira i dadi"
+    override val backToSheet = "Torna alla scheda"
+    override fun rollNumber(number: Int) = "Tiro $number di 3"
+    override val holdHint = "Tocca i dadi che vuoi tenere"
+    override fun die(face: Int, held: Boolean) = if (held) "Dado $face, tenuto" else "Dado $face"
+
+    override val endGame = "Termina partita"
+    override val endGameQuestion = "Vuoi terminare la partita? I punti segnati andranno persi."
+    override val newLobby = "Crea lobby"
     override val createLobby = "Crea una lobby"
     override val joinLobby = "Entra con un codice"
     override fun backToLobby(code: String) = "Torna nella lobby $code"
@@ -222,7 +304,9 @@ object ItalianStrings : Strings {
     override fun players(count: Int) = "Giocatori · $count"
     override val turnOrderHint = "Si gioca in quest'ordine"
     override val shuffle = "Mescola l'ordine"
+    override val reorderHint = "Trascina per cambiare l'ordine dei turni"
     override fun moveUp(name: String) = "Sposta su $name"
+    override fun moveDown(name: String) = "Sposta giù $name"
     override fun remove(name: String) = "Rimuovi $name"
     override fun removeQuestion(name: String) = "Vuoi rimuovere $name dalla partita?"
     override val addPlayer = "Aggiungi un giocatore su questo telefono"
@@ -257,7 +341,11 @@ object ItalianStrings : Strings {
     override val contestPause = "Il gioco è in pausa finché non si chiarisce."
     override val confirmMove = "È giusta"
     override val correct = "Correggi"
-    override val correctTitle = "Correggi la giocata"
+    override fun fixTitle(box: String, value: Int) = "Correggi $box, $value"
+    override val fixRefused = "Così non sarebbe più valida una giocata fatta dopo."
+    override val tapToFix = "Tocca per correggere"
+    override val showMove = "Mostra l'ultima giocata"
+    override fun wasBefore(box: String, value: Int) = "Prima: $box, $value"
     override val allDone = "Tutte le caselle sono piene!"
     override val reveal = "Svela la classifica"
     override fun waitingReveal(name: String) = "Tra poco $name svela la classifica"
@@ -271,6 +359,13 @@ object ItalianStrings : Strings {
     override val done = "Torna alla home"
 
     override fun error(code: String) = when (code) {
+        "invalid_email" -> "Controlla l'indirizzo email."
+        "wrong_code" -> "Codice sbagliato o scaduto."
+        "email_failed" -> "Non siamo riusciti a inviare l'email. Riprova."
+        "accounts_unavailable" -> "Gli account non sono attivi su questo server."
+        "passkey_failed", "passkey_refused" -> "Passkey non riuscita. Puoi usare il codice via email."
+        "too_many_passkeys" -> "Hai già molte passkey: rimuovine una."
+        "signed_out" -> "La sessione è scaduta: accedi di nuovo."
         "not_found" -> "Nessuna lobby con questo codice."
         "not_member" -> "Non fai parte di questa lobby."
         "already_started" -> "La partita è già iniziata."
@@ -284,6 +379,51 @@ object ItalianStrings : Strings {
         "need_players" -> "Servono almeno 2 giocatori."
         else -> "Qualcosa è andato storto. Riprova."
     }
+
+    override val languageTag = "it"
+    override val profile = "Profilo"
+    override val account = "Account"
+    override val accountHint = "Accedi per ritrovare nome, partite e dadi sbloccati su ogni dispositivo. Non serve una password."
+    override val email = "Email"
+    override val sendCode = "Inviami il codice"
+    override val signInWithPasskey = "Accedi con una passkey"
+    override val code = "Codice di 6 cifre"
+    override val signIn = "Accedi"
+    override val changeEmail = "Cambia email o richiedi un altro codice"
+    override val signedInHint = "Accesso effettuato"
+    override val passkeyHint = "Con una passkey accedi con l'impronta o il blocco schermo, senza aspettare l'email."
+    override val addPasskey = "Crea una passkey"
+    override val removePasskey = "Rimuovi"
+    override val removePasskeyQuestion = "Vuoi rimuovere questa passkey? Potrai sempre accedere con il codice via email."
+    override val signOut = "Esci dall'account"
+    override val deleteAccount = "Elimina l'account"
+    override val deleteQuestion = "Vuoi eliminare l'account? Profilo, passkey e partite in solitaria verranno cancellati per sempre. Nelle partite degli altri resterà solo il tuo punteggio, senza nome."
+    override val importQuestion = "Vuoi aggiungere al tuo account le partite già giocate su questo dispositivo?"
+    override val importYes = "Aggiungi"
+    override val importNo = "No, lasciale qui"
+    override val history = "Storico"
+    override val gamesTitle = "Partite"
+    override val noGames = "Qui troverai le partite finite."
+    override val historyHint = "Le partite sono legate a questo dispositivo. Con un account le ritrovi ovunque."
+    override val showMore = "Mostra altre"
+    override val recordTile = "Record"
+    override val averageTile = "Media"
+    override val winsTile = "Vittorie in lobby"
+    override val yahtzeeTile = "Partite con Yahtzee"
+    override val bonusTile = "Partite con bonus alto"
+    override val soloGame = "Da solo"
+    override val deletedPlayer = "Giocatore eliminato"
+    override val rematch = "Rivincita"
+    override val joinRematch = "Entra nella rivincita"
+    override val react = "Reazioni"
+    override val scanToWatch = "Inquadra per guardare"
+    override val board = "Tabellone"
+    override val useAsBoard = "Usa come tabellone"
+    override fun codeSent(email: String) = "Abbiamo inviato un codice a $email. Vale 10 minuti."
+    override fun passkeyOf(date: String) = "Passkey del $date"
+    override fun wonOf(players: Int) = "Vittoria tra $players giocatori"
+    override fun placeOf(position: Int, players: Int) = "$position° su $players"
+    override val reactions = listOf("Bravo!", "Che fortuna", "Ahia", "Ci vuole molto?", "Dadi truccati", "Ti vedo male", "Contaci", "Preparati a perdere")
 
     override fun name(category: Category) = when (category) {
         Category.Ones -> "Uno"
@@ -318,10 +458,8 @@ object EnglishStrings : Strings {
     override val cancel = "Cancel"
     override val settings = "Settings"
 
-    override val tagline = "You roll the dice, Yatzo keeps the score."
     override val quickGame = "Quick game"
     override val resume = "Resume game"
-    override val lastGame = "See the last game"
     override fun progress(boxes: Int, total: Int) = "$boxes of 13 boxes · $total points"
     override fun best(total: Int) = "Your best: $total"
 
@@ -370,10 +508,32 @@ object EnglishStrings : Strings {
     override val dynamicColor = "Dynamic colors"
     override val dynamicColorHint = "Taken from your wallpaper"
     override val vibration = "Vibration"
-    override val technicalTests = "Technical tests"
-    override val technicalTestsHint = "Test connection and passkeys"
 
-    override val solo = "On your own"
+    override val logoComplaints = mapOf(
+        6 to "Are you done?",
+        12 to "Pressing harder won't raise your score",
+        18 to "Now I see why you always lose",
+        24 to "Enough. Find another die",
+        28 to "I'm only back because I live here",
+        40 to "I gave you five dice and you still poke me",
+        52 to "The others are playing. Without you",
+        64 to "All that dedication, for this",
+        78 to "This is your problem now",
+        90 to "Ten more and I give up",
+    )
+    override val goldenDie = "Golden die"
+    override val goldenFound = "You win. It's gold, in lobbies too"
+    override val roll = "Roll"
+    override val newTurn = "New turn"
+    override val rollDice = "Roll the dice"
+    override val backToSheet = "Back to the sheet"
+    override fun rollNumber(number: Int) = "Roll $number of 3"
+    override val holdHint = "Tap the dice you want to keep"
+    override fun die(face: Int, held: Boolean) = if (held) "Die $face, kept" else "Die $face"
+
+    override val endGame = "End game"
+    override val endGameQuestion = "End the game? The scores so far will be lost."
+    override val newLobby = "Create lobby"
     override val createLobby = "Create a lobby"
     override val joinLobby = "Join with a code"
     override fun backToLobby(code: String) = "Back to lobby $code"
@@ -396,7 +556,9 @@ object EnglishStrings : Strings {
     override fun players(count: Int) = "Players · $count"
     override val turnOrderHint = "You play in this order"
     override val shuffle = "Shuffle the order"
+    override val reorderHint = "Drag to change the turn order"
     override fun moveUp(name: String) = "Move $name up"
+    override fun moveDown(name: String) = "Move $name down"
     override fun remove(name: String) = "Remove $name"
     override fun removeQuestion(name: String) = "Remove $name from the game?"
     override val addPlayer = "Add a player on this phone"
@@ -431,7 +593,11 @@ object EnglishStrings : Strings {
     override val contestPause = "The game is paused until this is settled."
     override val confirmMove = "It is right"
     override val correct = "Correct"
-    override val correctTitle = "Correct the move"
+    override fun fixTitle(box: String, value: Int) = "Correct $box, $value"
+    override val fixRefused = "This would make a later move invalid."
+    override val tapToFix = "Tap to correct"
+    override val showMove = "Show the last move"
+    override fun wasBefore(box: String, value: Int) = "Before: $box, $value"
     override val allDone = "Every box is filled!"
     override val reveal = "Reveal the ranking"
     override fun waitingReveal(name: String) = "$name is about to reveal the ranking"
@@ -445,6 +611,13 @@ object EnglishStrings : Strings {
     override val done = "Back to home"
 
     override fun error(code: String) = when (code) {
+        "invalid_email" -> "Check the email address."
+        "wrong_code" -> "Wrong or expired code."
+        "email_failed" -> "We could not send the email. Try again."
+        "accounts_unavailable" -> "Accounts are off on this server."
+        "passkey_failed", "passkey_refused" -> "The passkey did not work. You can use a code by email."
+        "too_many_passkeys" -> "You already have many passkeys: remove one."
+        "signed_out" -> "Your session has expired: sign in again."
         "not_found" -> "No lobby with this code."
         "not_member" -> "You are not in this lobby."
         "already_started" -> "The game has already started."
@@ -458,6 +631,51 @@ object EnglishStrings : Strings {
         "need_players" -> "At least 2 players are needed."
         else -> "Something went wrong. Try again."
     }
+
+    override val languageTag = "en"
+    override val profile = "Profile"
+    override val account = "Account"
+    override val accountHint = "Sign in to find your name, games and unlocked dice on every device. No password needed."
+    override val email = "Email"
+    override val sendCode = "Send me a code"
+    override val signInWithPasskey = "Sign in with a passkey"
+    override val code = "6-digit code"
+    override val signIn = "Sign in"
+    override val changeEmail = "Change email or ask for another code"
+    override val signedInHint = "Signed in"
+    override val passkeyHint = "With a passkey you sign in with your fingerprint or screen lock, without waiting for the email."
+    override val addPasskey = "Create a passkey"
+    override val removePasskey = "Remove"
+    override val removePasskeyQuestion = "Remove this passkey? You can always sign in with a code by email."
+    override val signOut = "Sign out"
+    override val deleteAccount = "Delete account"
+    override val deleteQuestion = "Delete your account? Your profile, passkeys and solo games will be gone for good. Other people's games will keep your score, without your name."
+    override val importQuestion = "Add the games already played on this device to your account?"
+    override val importYes = "Add"
+    override val importNo = "No, leave them here"
+    override val history = "History"
+    override val gamesTitle = "Games"
+    override val noGames = "Finished games will appear here."
+    override val historyHint = "These games belong to this device. With an account you find them everywhere."
+    override val showMore = "Show more"
+    override val recordTile = "Best"
+    override val averageTile = "Average"
+    override val winsTile = "Lobby wins"
+    override val yahtzeeTile = "Games with a Yahtzee"
+    override val bonusTile = "Games with the upper bonus"
+    override val soloGame = "Solo"
+    override val deletedPlayer = "Deleted player"
+    override val rematch = "Rematch"
+    override val joinRematch = "Join the rematch"
+    override val react = "Reactions"
+    override val scanToWatch = "Scan to watch"
+    override val board = "Scoreboard"
+    override val useAsBoard = "Use as a scoreboard"
+    override fun codeSent(email: String) = "We sent a code to $email. It works for 10 minutes."
+    override fun passkeyOf(date: String) = "Passkey from $date"
+    override fun wonOf(players: Int) = "Won among $players players"
+    override fun placeOf(position: Int, players: Int) = "Place $position of $players"
+    override val reactions = listOf("Nice!", "Pure luck", "Ouch", "Any day now", "Loaded dice", "Not looking good", "Dream on", "Get ready to lose")
 
     override fun name(category: Category) = when (category) {
         Category.Ones -> "Ones"

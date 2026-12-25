@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -66,6 +67,15 @@ func playOut(t *testing.T, l *Lobby, check func()) {
 		}
 		do(t, l, p.Owner, Action{Type: "move", Turn: l.Turn, Move: legal[rand.IntN(len(legal))]})
 		check()
+	}
+}
+
+func TestGoldenAvatarIsUnique(t *testing.T) {
+	l := New("ABC234", "anna", options, time.Now())
+	_ = l.Join("anna", "Anna", GoldenAvatar, false)
+	_ = l.Join("bruno", "Bruno", GoldenAvatar, false)
+	if a, b := l.Players[0].Avatar, l.Players[1].Avatar; a != GoldenAvatar || b < 0 || b >= Avatars {
+		t.Errorf("avatars: %d, %d", a, b)
 	}
 }
 
@@ -153,6 +163,29 @@ func TestContest(t *testing.T) {
 	}
 }
 
+func TestFixOlderMove(t *testing.T) {
+	l := started(t)
+	anna := l.Players[0].ID
+	do(t, l, "anna", score(l, rules.Sixes, 30))
+	do(t, l, "bruno", score(l, rules.Chance, 20))
+	fix := func(value int) Action {
+		return Action{Type: "fix", Player: anna, Box: rules.Sixes, Move: rules.Move{Category: rules.Sixes, Value: value}}
+	}
+	turn := l.Turn
+	refused(t, l, "bruno", fix(24), everyone, ErrNotAllowed)
+	refused(t, l, "anna", fix(25), everyone, ErrScore)
+	do(t, l, "anna", fix(24))
+	if l.Turn != turn || l.Players[0].Sheet[0].Value != 24 || l.Last.Player != anna || l.Last.Before.Value != 30 {
+		t.Errorf("after the fix: turn %d, %+v, last %+v", l.Turn, l.Players[0].Sheet, l.Last)
+	}
+	do(t, l, "bruno", Action{Type: "contest", Version: l.Last.Version})
+	refused(t, l, "anna", fix(18), everyone, ErrContestOpen)
+	do(t, l, "anna", Action{Type: "correct", Version: l.Last.Version, Move: rules.Move{Category: rules.Sixes, Value: 18}})
+	if l.Players[0].Sheet[0].Value != 18 || l.Contest != nil {
+		t.Errorf("after the correction: %+v, contest %+v", l.Players[0].Sheet, l.Contest)
+	}
+}
+
 func TestAbsentPlayer(t *testing.T) {
 	l := started(t)
 	do(t, l, "anna", score(l, rules.Chance, 20))
@@ -229,5 +262,27 @@ func checkView(t *testing.T, l *Lobby, viewer string, online func(string) bool) 
 	}
 	if used, ok := v["standInUsed"]; ok && slices.ContainsFunc(used.([]any), func(u any) bool { _, name := u.(string); return !name }) {
 		t.Fatal("standInUsed must only hold box names")
+	}
+}
+
+func TestClaimForgetFollow(t *testing.T) {
+	l := started(t)
+	if !l.Claim("u1", "anna") || l.Claim("u1", "bruno") || l.Claim("u2", "anna") {
+		t.Error("one account for a device, one player for an account")
+	}
+	if p := l.PlayerOf("u1", ""); p == nil || p.Name != "anna" {
+		t.Errorf("player of the account: %+v", p)
+	}
+	next := New("NEXT22", "anna", l.Options, time.Now())
+	if err := next.Follow(l, "anna"); err != nil || next.PlayerOf("u1", "") == nil || !next.IsMember("anna") {
+		t.Errorf("follow: %v %+v", err, next)
+	}
+	if err := next.Follow(l, "nobody"); err != ErrNotMember {
+		t.Errorf("a stranger followed: %v", err)
+	}
+	l.Forget("u1")
+	data, _ := json.Marshal(l)
+	if l.PlayerOf("", "anna") == nil || l.PlayerOf("", "anna").Name != "" || strings.Contains(string(data), "u1") {
+		t.Errorf("still there: %s", data)
 	}
 }

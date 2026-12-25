@@ -1,5 +1,6 @@
 package it.federicoraponi.yatzo
 
+import it.federicoraponi.yatzo.net.webSocketUrl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

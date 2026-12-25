@@ -4,6 +4,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import it.federicoraponi.yatzo.BackHandler
 import it.federicoraponi.yatzo.designsystem.DicePips
 import it.federicoraponi.yatzo.rules.Category
 import it.federicoraponi.yatzo.rules.Move
@@ -53,6 +56,7 @@ fun ScoreSheet(sheet: Sheet, category: Category, onDismiss: () -> Unit, onPlay: 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    BackHandler(onDismiss) // the browser's back button closes the sheet, not the page
     ModalBottomSheet(
         onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
@@ -237,5 +241,40 @@ private fun ZeroConfirmation(box: String, onCancel: () -> Unit, onConfirm: () ->
         Button(onConfirm, ButtonDefaults.shapesFor(medium), Modifier.weight(1f).heightIn(medium)) {
             Text(strings.score(0))
         }
+    }
+}
+
+/** Pick a box among [boxes], then its score. Used where there is no sheet to tap. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun BoxPicker(title: String, sheet: Sheet, boxes: List<Category>, initial: Category?, onPlay: (Move) -> Unit) {
+    val strings = LocalStrings.current
+    var category by remember { mutableStateOf(initial) }
+    Text(title, style = MaterialTheme.typography.headlineSmallEmphasized)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (option in boxes) {
+            ToggleButton(option == category, { category = option }, contentPadding = PaddingValues(start = 8.dp, end = 16.dp)) {
+                CategoryBadge(option, filled = false, size = 32.dp)
+                Text(strings.name(option), Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+    category?.let { key(it) { ScoreEditor(sheet, it, onPlay) } }
+}
+
+/** Corrects a box already scored: another value, or another free box. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun FixSheet(sheet: Sheet, category: Category, onDismiss: () -> Unit, onFix: (Move) -> Unit) {
+    val strings = LocalStrings.current
+    var refused by remember { mutableStateOf(false) }
+    FullSheet(onDismiss) {
+        if (refused) Text(strings.fixRefused, color = MaterialTheme.colorScheme.error)
+        BoxPicker(
+            strings.fixTitle(strings.name(category), sheet[category]?.value ?: 0),
+            sheet.before(category),
+            Category.entries.filter { it == category || !sheet.isUsed(it) },
+            category,
+        ) { move -> if (sheet.replace(category, move) == null) refused = true else onFix(move) }
     }
 }

@@ -13,6 +13,9 @@ interface LocalStore {
 
 /** What the app needs from the device it runs on. */
 abstract class Platform(val baseUrl: String, val passkeys: PasskeyClient, val store: LocalStore) {
+    /** Like [store], for what must not be read even with the phone in hand. The browser keeps its own secrets. */
+    open val secrets: LocalStore get() = store
+
     /** Lobby code of the link that opened the app, until the app uses it. */
     var invite: String? by mutableStateOf(null)
 
@@ -28,6 +31,9 @@ abstract class Platform(val baseUrl: String, val passkeys: PasskeyClient, val st
     /** Matches the system bars to the theme in use. */
     open fun onDarkTheme(dark: Boolean) {}
 }
+
+/** A date such as "25 dic 2026" in the time zone of the device. */
+expect fun formatDate(millis: Long, language: String): String
 
 /** Handles the system back gesture, or the browser's back button. */
 @Composable

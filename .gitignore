@@ -5,6 +5,7 @@ build/
 /app/kotlin-js-store/node_modules/
 /server/bin/
 /server/web/
+/selfhost/backups/
 
 # Local configuration and secrets
 local.properties

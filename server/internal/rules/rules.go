@@ -142,6 +142,26 @@ func (s Sheet) Play(o Options, m Move) (Sheet, error) {
 	return append(slices.Clone(s), m), nil
 }
 
+// Replace corrects the move of box c, wherever it is. The later moves are
+// checked again, because the extra Yahtzees depend on what came before them.
+func (s Sheet) Replace(o Options, c Category, m Move) (Sheet, error) {
+	i := slices.IndexFunc(s, func(m Move) bool { return m.Category == c })
+	if i < 0 {
+		return s, ErrNotAllowed
+	}
+	fixed, err := s[:i].Play(o, m)
+	for _, later := range s[i+1:] {
+		if err != nil {
+			return s, err
+		}
+		fixed, err = fixed.Play(o, later)
+	}
+	if err != nil {
+		return s, err
+	}
+	return fixed, nil
+}
+
 // Complete tells whether every box is used.
 func (s Sheet) Complete() bool { return len(s) == len(upper)+len(lower) }
 

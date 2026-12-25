@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/rules"
 )
@@ -18,7 +19,10 @@ type Action struct {
 	Options *rules.Options `json:"options"`
 	Turn    int            `json:"turn"`
 	Version int            `json:"version"`
+	Box     rules.Category `json:"box"` // the one to fix
 	Move    rules.Move     `json:"move"`
+
+	Reaction int `json:"reaction"` // handled by the connection: nothing is saved
 }
 
 // Apply checks an action and changes the lobby. After an error the lobby may
@@ -33,7 +37,7 @@ func (l *Lobby) Apply(by string, a Action, online func(member string) bool) erro
 		if l.Phase != Waiting {
 			return ErrAlreadyStarted
 		}
-		name, err := cleanName(a.Name)
+		name, err := CleanName(a.Name)
 		if err != nil {
 			return err
 		}
@@ -53,6 +57,8 @@ func (l *Lobby) Apply(by string, a Action, online func(member string) bool) erro
 		return l.move(by, a, online)
 	case "correct":
 		return l.correct(by, a)
+	case "fix":
+		return l.fix(by, a)
 	case "contest":
 		return l.contest(by, a)
 	case "contest.confirm":
@@ -101,6 +107,7 @@ func (l *Lobby) Apply(by string, a Action, online func(member string) bool) erro
 			return ErrContestOpen
 		}
 		l.Phase = Revealed
+		l.Ended = time.Now()
 		l.Last = nil
 		return nil
 	}
@@ -124,8 +131,7 @@ func (l *Lobby) move(by string, a Action, online func(string) bool) error {
 		return ErrScore
 	}
 	p.Sheet = sheet
-	l.Version++
-	l.Last = &LastMove{Player: p.ID, By: by, Move: sheet[len(sheet)-1], Version: l.Version}
+	l.announce(by, p.ID, sheet[len(sheet)-1], nil)
 	l.advance(i)
 	return nil
 }
@@ -135,26 +141,63 @@ func (l *Lobby) correct(by string, a Action) error {
 	if !l.canCorrect(by) || a.Version != l.Last.Version {
 		return ErrStale
 	}
-	p := l.player(l.Last.Player)
-	before := l.Last.Move
-	sheet, err := p.Sheet[:len(p.Sheet)-1].Play(l.Options, a.Move)
+	before := l.Last.Before
+	after, err := l.replace(l.player(l.Last.Player), l.Last.Move.Category, a.Move)
 	if err != nil {
-		return ErrScore
+		return err
 	}
-	after := sheet[len(sheet)-1]
-	if after == before {
+	if after == l.Last.Move {
 		if l.Contest == nil {
 			return nil
 		}
 		return l.confirm(by)
 	}
-	p.Sheet = sheet
-	l.Version++
 	if l.Contest != nil {
 		l.closeContest(&after)
 	}
-	l.Last = &LastMove{Player: p.ID, By: by, Move: after, Version: l.Version}
+	l.announce(by, l.Last.Player, after, before)
 	return nil
+}
+
+// fix corrects any box of an own player. The others see it like a new move,
+// so they can contest it.
+func (l *Lobby) fix(by string, a Action) error {
+	if l.Phase != Playing && l.Phase != Finished {
+		return ErrStale
+	}
+	if l.Contest != nil {
+		return ErrContestOpen
+	}
+	p := l.player(a.Player)
+	if p == nil || p.Removed || p.Owner != by {
+		return ErrNotAllowed
+	}
+	i := slices.IndexFunc(p.Sheet, func(m rules.Move) bool { return m.Category == a.Box })
+	if i < 0 {
+		return ErrStale
+	}
+	before := p.Sheet[i]
+	after, err := l.replace(p, a.Box, a.Move)
+	if err != nil || after == before {
+		return err
+	}
+	l.announce(by, p.ID, after, &before)
+	return nil
+}
+
+func (l *Lobby) replace(p *Player, box rules.Category, m rules.Move) (rules.Move, error) {
+	sheet, err := p.Sheet.Replace(l.Options, box, m)
+	if err != nil {
+		return rules.Move{}, ErrScore
+	}
+	p.Sheet = sheet
+	i := slices.IndexFunc(sheet, func(other rules.Move) bool { return other.Category == m.Category })
+	return sheet[i], nil
+}
+
+func (l *Lobby) announce(by, player string, move rules.Move, before *rules.Move) {
+	l.Version++
+	l.Last = &LastMove{Player: player, By: by, Move: move, Version: l.Version, Before: before}
 }
 
 func (l *Lobby) contest(by string, a Action) error {

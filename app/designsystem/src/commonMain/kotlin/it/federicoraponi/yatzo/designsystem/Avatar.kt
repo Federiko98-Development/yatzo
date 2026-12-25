@@ -12,7 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,26 +36,32 @@ private val avatars = listOf(
     MaterialShapes.Heart to Color(0xFFFFA3A3),
 )
 
+/** Avatars that everyone can pick. */
 val avatarCount = avatars.size
+
+/** Extra avatar for who finds the golden die. Same number on the server. */
+const val GOLDEN_AVATAR = 10
 
 /** Shape of a player with the first letter of the name. Decorative for screen readers. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Avatar(avatar: Int, name: String, modifier: Modifier = Modifier, size: Dp = 44.dp, dimmed: Boolean = false) {
-    val (shape, color) = avatars[avatar.mod(avatars.size)]
-    Box(
-        modifier
-            .size(size)
-            .alpha(if (dimmed) 0.4f else 1f)
-            .background(color, shape.toShape())
-            .clearAndSetSemantics {},
-        contentAlignment = Alignment.Center,
-    ) {
+    val letter = @Composable { ink: Color, shadow: Shadow? ->
         Text(
             name.trim().take(1).uppercase(),
-            color = Color(0xFF1D1B20),
+            color = ink,
             fontSize = (size.value * 0.42f).sp,
-            style = MaterialTheme.typography.titleMediumEmphasized,
+            style = MaterialTheme.typography.titleMediumEmphasized.copy(shadow = shadow),
         )
+    }
+    val base = modifier.alpha(if (dimmed) 0.4f else 1f).clearAndSetSemantics {}
+    if (avatar == GOLDEN_AVATAR) {
+        val drop = with(LocalDensity.current) { (size * 0.02f).toPx() }
+        GoldPlate(size, base) { letter(GoldInk, Shadow(GoldShine, Offset(drop, drop), drop / 2)) }
+        return
+    }
+    val (shape, color) = avatars[avatar.mod(avatars.size)]
+    Box(base.size(size).background(color, shape.toShape()), contentAlignment = Alignment.Center) {
+        letter(Color(0xFF1D1B20), null)
     }
 }

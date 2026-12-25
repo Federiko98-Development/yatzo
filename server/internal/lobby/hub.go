@@ -52,11 +52,14 @@ func (h *Hub) CleanUp(ctx context.Context) {
 	}
 }
 
-func (h *Hub) create(ctx context.Context, member, name string, avatar int, o rules.Options) (string, error) {
+func (h *Hub) create(ctx context.Context, member, user, name string, avatar int, o rules.Options) (string, error) {
 	for {
 		l := game.New(newCode(), member, o, time.Now())
 		if err := l.Join(member, name, avatar, false); err != nil {
 			return "", err
+		}
+		if user != "" {
+			l.Claim(user, member)
 		}
 		err := h.store.CreateLobby(ctx, l)
 		if errors.Is(err, ErrCodeTaken) {

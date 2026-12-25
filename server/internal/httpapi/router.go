@@ -9,16 +9,15 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Federiko98-Development/yatzo/server/internal/account"
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
-	"github.com/Federiko98-Development/yatzo/server/internal/passkeys"
-	"github.com/Federiko98-Development/yatzo/server/internal/realtime"
 )
 
 // Pinger reports whether the database answers. Nil means no database.
 type Pinger interface{ Ping(context.Context) error }
 
-func New(cfg config.Config, db Pinger, lobbies *lobby.Hub) (http.Handler, error) {
+func New(cfg config.Config, db Pinger, lobbies *lobby.Hub, accounts *account.Service) (http.Handler, error) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	// The client address comes from X-Forwarded-For only behind our own proxy.
@@ -42,19 +41,12 @@ func New(cfg config.Config, db Pinger, lobbies *lobby.Hub) (http.Handler, error)
 		c.JSON(http.StatusOK, gin.H{"version": cfg.Version, "minAndroidVersionCode": 1})
 	})
 
-	lobbies.Register(r, cfg.PublicURL)
-
-	if cfg.SpikeEnabled {
-		spike, err := passkeys.NewSpike(cfg.RPID, cfg.RPOrigins)
-		if err != nil {
-			return nil, err
-		}
-		spike.Register(r.Group("/api/spike/passkey"))
-		r.GET("/ws/echo", gin.WrapF(realtime.Echo))
-	}
+	lobbies.Register(r, cfg.PublicURL, accounts.UserID)
+	accounts.Register(r)
 
 	r.NoRoute(webApp(cfg.WebDir))
-	return r, nil
+	// Other sites cannot use the session of a browser.
+	return http.NewCrossOriginProtection().Handler(r), nil
 }
 
 // assetLinks lets Android open our links in the app and share its passkeys.

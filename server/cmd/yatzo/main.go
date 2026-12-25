@@ -10,9 +10,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/Federiko98-Development/yatzo/server/internal/account"
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
 	"github.com/Federiko98-Development/yatzo/server/internal/httpapi"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
@@ -44,6 +46,7 @@ func serve() error {
 	defer stop()
 
 	var db httpapi.Pinger
+	var users account.Store
 	var lobbies lobby.Store = lobby.NewMemoryStore()
 	if cfg.DatabaseURL != "" {
 		s, err := store.Open(ctx, cfg.DatabaseURL)
@@ -51,14 +54,21 @@ func serve() error {
 			return err
 		}
 		defer s.Close()
-		db, lobbies = s, s
+		db, lobbies, users = s, s, s
 	} else {
 		slog.Warn("YATZO_DATABASE_URL is empty: running without a database")
 	}
 
 	hub := lobby.NewHub(lobbies)
 	go hub.CleanUp(ctx)
-	handler, err := httpapi.New(cfg, db, hub)
+	accounts, err := account.New(account.Options{
+		RPID: cfg.RPID, RPOrigins: cfg.RPOrigins, Secure: strings.HasPrefix(cfg.PublicURL, "https:"),
+	}, users, mailer(cfg), hub)
+	if err != nil {
+		return err
+	}
+	go accounts.CleanUp(ctx)
+	handler, err := httpapi.New(cfg, db, hub, accounts)
 	if err != nil {
 		return err
 	}
@@ -80,6 +90,18 @@ func serve() error {
 	if err := srv.Shutdown(shutdown); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
+	return nil
+}
+
+// mailer is nil when no email can be sent: the app then says that accounts are off.
+func mailer(cfg config.Config) account.Mailer {
+	switch {
+	case cfg.SMTPHost != "":
+		return account.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Password: cfg.SMTPPassword, Security: cfg.SMTPSecurity, From: cfg.SMTPFrom}
+	case cfg.RPID == "localhost":
+		return account.LogMailer{}
+	}
+	slog.Warn("YATZO_SMTP_HOST is empty: nobody can sign in by email")
 	return nil
 }
 

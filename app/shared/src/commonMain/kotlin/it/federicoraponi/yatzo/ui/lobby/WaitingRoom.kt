@@ -41,12 +41,13 @@ import androidx.compose.ui.unit.em
 import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
+import it.federicoraponi.yatzo.game.SettingsStore
 import it.federicoraponi.yatzo.lobby.LobbyAction
 import it.federicoraponi.yatzo.lobby.LobbyApi
-import it.federicoraponi.yatzo.lobby.LobbyException
 import it.federicoraponi.yatzo.lobby.LobbyPlayer
 import it.federicoraponi.yatzo.lobby.LobbyQr
 import it.federicoraponi.yatzo.lobby.LobbyView
+import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.FullSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
@@ -59,38 +60,38 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun WaitingRoom(
     platform: Platform,
-    api: LobbyApi,
     view: LobbyView,
+    qr: LobbyQr?,
+    settings: SettingsStore,
     send: (LobbyAction) -> Boolean,
     onBack: () -> Unit,
     onLeave: () -> Unit,
 ) {
     val strings = LocalStrings.current
-    var qr by remember(view.code) { mutableStateOf<LobbyQr?>(null) }
     var adding by remember { mutableStateOf(false) }
-    LaunchedEffect(view.code) {
-        while (qr == null) {
-            try {
-                qr = api.qr(view.code)
-            } catch (_: LobbyException) {
-                delay(3_000)
-            }
-        }
-    }
-
     Page(strings.lobby(view.code), onBack) {
         InviteCard(view.code, qr) { platform.share(it) }
 
         SectionTitle(strings.players(view.players.size))
-        val ids = view.players.map { it.id }
-        view.players.forEachIndexed { index, player ->
-            PlayerItem(view, player, index, view.players.size) {
-                if (view.host && index > 0) {
-                    IconButton({
-                        val order = ids.toMutableList().apply { add(index - 1, removeAt(index)) }
-                        send(LobbyAction("order.set", players = order))
-                    }) { Icon(YatzoIcons.Up, strings.moveUp(player.name)) }
-                }
+        val sortable = view.host && view.players.size > 1
+        if (sortable) {
+            Text(
+                strings.reorderHint,
+                Modifier.padding(start = 16.dp, bottom = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        PlayerOrder(
+            ids = view.players.map { it.id },
+            enabled = sortable,
+            vibration = settings.value.vibration,
+            name = { view.player(it)?.name.orEmpty() },
+            onOrder = { send(LobbyAction("order.set", players = it)) },
+        ) { id, index ->
+            // A player who has just left can still be in the old order for a frame.
+            val player = view.player(id) ?: return@PlayerOrder
+            PlayerItem(view, player, index, view.players.size, handle = sortable) {
                 if (view.host || player.mine) {
                     IconButton({ send(LobbyAction("player.remove", player = player.id)) }) {
                         Icon(YatzoIcons.Close, strings.remove(player.name))
@@ -111,10 +112,15 @@ internal fun WaitingRoom(
         Spacer(Modifier.height(24.dp))
         if (view.host) {
             if (view.players.size > 1) {
-                BigButton(strings.shuffle, main = false) { send(LobbyAction("order.shuffle")) }
+                BigButton(strings.shuffle, YatzoIcons.Shuffle, main = false) { send(LobbyAction("order.shuffle")) }
                 Spacer(Modifier.height(8.dp))
             }
-            BigButton(if (view.players.size > 1) strings.startGame else strings.needPlayers, enabled = view.players.size > 1) {
+            val ready = view.players.size > 1
+            BigButton(
+                if (ready) strings.startGame else strings.needPlayers,
+                YatzoIcons.Play.takeIf { ready },
+                enabled = ready,
+            ) {
                 send(LobbyAction("start"))
             }
         } else {
@@ -134,12 +140,28 @@ internal fun WaitingRoom(
         var name by remember { mutableStateOf("") }
         var avatar by remember { mutableIntStateOf(view.players.size) }
         FullSheet({ adding = false }) {
-            ProfileFields(strings.playerName, name, avatar, { name = it }, { avatar = it })
-            BigButton(strings.add, enabled = name.isNotBlank()) {
+            ProfileFields(strings.playerName, name, avatar, settings.value.golden, { name = it }, { avatar = it })
+            BigButton(strings.add, YatzoIcons.AddPerson, enabled = name.isNotBlank()) {
                 if (send(LobbyAction("player.add", name = name, avatar = avatar))) adding = false
             }
         }
     }
+}
+
+/** The invite to a lobby, asked again until it arrives. */
+@Composable
+internal fun rememberQr(api: LobbyApi, code: String): LobbyQr? {
+    var qr by remember(code) { mutableStateOf<LobbyQr?>(null) }
+    LaunchedEffect(code) {
+        while (qr == null) {
+            try {
+                qr = api.qr(code)
+            } catch (_: ApiException) {
+                delay(3_000)
+            }
+        }
+    }
+    return qr
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -170,13 +192,13 @@ private fun InviteCard(code: String, qr: LobbyQr?, onShare: (String) -> Unit) {
                 letterSpacing = 0.15.em,
                 style = MaterialTheme.typography.displaySmallEmphasized,
             )
-            BigButton(strings.shareLink, enabled = qr != null) { qr?.let { onShare(it.link) } }
+            BigButton(strings.shareLink, YatzoIcons.Share, enabled = qr != null) { qr?.let { onShare(it.link) } }
         }
     }
 }
 
 @Composable
-private fun QrCode(rows: List<String>, description: String) {
+internal fun QrCode(rows: List<String>, description: String) {
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = description }) {
         val cell = size.minDimension / rows.size
         rows.forEachIndexed { y, row ->
@@ -191,7 +213,14 @@ private fun QrCode(rows: List<String>, description: String) {
 /** A player in a list, with optional buttons at the end. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun PlayerItem(view: LobbyView, player: LobbyPlayer, index: Int, count: Int, actions: @Composable () -> Unit) {
+internal fun PlayerItem(
+    view: LobbyView,
+    player: LobbyPlayer,
+    index: Int,
+    count: Int,
+    handle: Boolean = false,
+    actions: @Composable () -> Unit,
+) {
     val strings = LocalStrings.current
     val notes = listOfNotNull(
         strings.you.takeIf { player.mine },
@@ -202,7 +231,14 @@ internal fun PlayerItem(view: LobbyView, player: LobbyPlayer, index: Int, count:
         shapes = ListItemDefaults.segmentedShapes(index, count),
         verticalAlignment = Alignment.CenterVertically,
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
-        leadingContent = { Avatar(player.avatar, player.name, dimmed = !player.online) },
+        leadingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (handle) {
+                    Icon(YatzoIcons.Handle, null, Modifier.padding(end = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Avatar(player.avatar, player.name, dimmed = !player.online)
+            }
+        },
         supportingContent = if (notes.isEmpty()) null else ({ Text(notes.joinToString(" · ")) }),
         trailingContent = { Row { actions() } },
     ) { Text(player.name, style = MaterialTheme.typography.titleMedium) }

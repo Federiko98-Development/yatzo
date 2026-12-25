@@ -3,11 +3,10 @@ package it.federicoraponi.yatzo.lobby
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.readText
-import it.federicoraponi.yatzo.webSocketUrl
+import it.federicoraponi.yatzo.net.apiJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
@@ -44,6 +43,11 @@ class LobbyClient(private val api: LobbyApi, val code: String) {
     /** Refused actions, to tell the user. */
     val errors = errorChannel.receiveAsFlow()
 
+    private val reactionChannel = Channel<Reaction>(8, BufferOverflow.DROP_OLDEST)
+
+    /** Phrases sent by the people in the lobby, including this device. */
+    val reactions = reactionChannel.receiveAsFlow()
+
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var session: WebSocketSession? = null
 
@@ -55,7 +59,7 @@ class LobbyClient(private val api: LobbyApi, val code: String) {
     /** Returns false when offline: nothing is sent later, because the game may have moved on. */
     fun send(action: LobbyAction): Boolean {
         val open = session.takeIf { connected } ?: return false
-        return open.outgoing.trySend(Frame.Text(lobbyJson.encodeToString(action))).isSuccess
+        return open.outgoing.trySend(Frame.Text(apiJson.encodeToString(action))).isSuccess
     }
 
     suspend fun run() {
@@ -77,9 +81,9 @@ class LobbyClient(private val api: LobbyApi, val code: String) {
     }
 
     private suspend fun connect() {
-        val socket = withTimeout(10.seconds) { api.http.webSocketSession(webSocketUrl(api.baseUrl, "/ws/lobbies/$code")) }
+        val socket = withTimeout(10.seconds) { api.server.openSocket("/ws/lobbies/$code") }
         try {
-            socket.send(Frame.Text(lobbyJson.encodeToString(LobbyAction("hello", token = api.token))))
+            socket.send(Frame.Text(apiJson.encodeToString(LobbyAction("hello", token = api.server.token))))
             coroutineScope {
                 val pong = Channel<Unit>(Channel.CONFLATED)
                 launch { watch(socket, pong) }
@@ -92,13 +96,14 @@ class LobbyClient(private val api: LobbyApi, val code: String) {
     }
 
     private fun receive(text: String, socket: WebSocketSession, pong: Channel<Unit>) {
-        val message = lobbyJson.parseToJsonElement(text).jsonObject
+        val message = apiJson.parseToJsonElement(text).jsonObject
         when (message["type"]?.jsonPrimitive?.content) {
             "snapshot" -> {
-                view = lobbyJson.decodeFromString<LobbyView>(text)
+                view = apiJson.decodeFromString<LobbyView>(text)
                 session = socket
                 connected = true
             }
+            "reaction" -> reactionChannel.trySend(apiJson.decodeFromString<Reaction>(text))
             "pong" -> pong.trySend(Unit)
             "error" -> {
                 val code = message["code"]?.jsonPrimitive?.content ?: "server_error"

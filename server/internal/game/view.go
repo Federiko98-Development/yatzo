@@ -1,6 +1,10 @@
 package game
 
-import "github.com/Federiko98-Development/yatzo/server/internal/rules"
+import (
+	"slices"
+
+	"github.com/Federiko98-Development/yatzo/server/internal/rules"
+)
 
 // View is what one member may see. Sheets of the others are left out until the
 // reveal: this is the only place that decides what leaves the server.
@@ -20,6 +24,7 @@ type View struct {
 	// Used boxes, without values, of the absent player the host may score for.
 	StandInUsed *[]rules.Category `json:"standInUsed,omitempty"`
 	Contests    []ContestRecord   `json:"contests,omitempty"`
+	Next        string            `json:"next,omitempty"` // code of the rematch
 }
 
 type PlayerView struct {
@@ -34,13 +39,15 @@ type PlayerView struct {
 }
 
 type LastView struct {
-	Player     string     `json:"player"`
-	Move       rules.Move `json:"move"`
-	Version    int        `json:"version"`
-	StandIn    bool       `json:"standIn"` // entered by the host for an absent player
-	CanContest bool       `json:"canContest"`
-	CanCorrect bool       `json:"canCorrect"`
-	// Boxes used before this move, for a host correcting an absent player.
+	Player  string     `json:"player"`
+	Move    rules.Move `json:"move"`
+	Version int        `json:"version"`
+	// The corrected move, when it is not a new one.
+	Before     *rules.Move `json:"before,omitempty"`
+	StandIn    bool        `json:"standIn"` // entered by the host for an absent player
+	CanContest bool        `json:"canContest"`
+	CanCorrect bool        `json:"canCorrect"`
+	// The other used boxes, for a host correcting an absent player.
 	Used *[]rules.Category `json:"used,omitempty"`
 }
 
@@ -80,11 +87,11 @@ func (l *Lobby) View(to string, online func(member string) bool) View {
 	if l.Last != nil {
 		scorer := l.player(l.Last.Player)
 		v.Last = &LastView{
-			Player: l.Last.Player, Move: l.Last.Move, Version: l.Last.Version, StandIn: l.Last.By != scorer.Owner,
+			Player: l.Last.Player, Move: l.Last.Move, Version: l.Last.Version, Before: l.Last.Before, StandIn: l.Last.By != scorer.Owner,
 			CanContest: l.canContest(to), CanCorrect: l.canCorrect(to),
 		}
 		if v.Last.CanCorrect && scorer.Owner != to {
-			used := scorer.Sheet[:len(scorer.Sheet)-1].Used()
+			used := slices.DeleteFunc(scorer.Sheet.Used(), func(c rules.Category) bool { return c == l.Last.Move.Category })
 			v.Last.Used = &used
 		}
 	}
@@ -92,7 +99,7 @@ func (l *Lobby) View(to string, online func(member string) bool) View {
 		v.Contest = &ContestView{By: l.memberName(l.Contest.By), CanAnswer: l.canAnswer(to)}
 	}
 	if l.Phase == Revealed {
-		v.Contests = l.Contests
+		v.Contests, v.Next = l.Contests, l.Next
 	}
 	return v
 }

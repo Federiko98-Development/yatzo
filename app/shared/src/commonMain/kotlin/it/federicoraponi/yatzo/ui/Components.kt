@@ -4,14 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -27,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -34,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -85,10 +91,22 @@ fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() 
 /** Large button across the page. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun BigButton(text: String, main: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
+fun BigButton(
+    text: String,
+    icon: ImageVector? = null,
+    main: Boolean = true,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val height = ButtonDefaults.MediumContainerHeight
     val modifier = Modifier.fillMaxWidth().heightIn(height)
-    val label = @Composable { Text(text, style = ButtonDefaults.textStyleFor(height)) }
+    val label = @Composable {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
+        }
+        Text(text, style = ButtonDefaults.textStyleFor(height))
+    }
     if (main) Button(onClick, ButtonDefaults.shapesFor(height), modifier, enabled) { label() }
     else FilledTonalButton(onClick, ButtonDefaults.shapesFor(height), modifier, enabled) { label() }
 }
@@ -169,4 +187,20 @@ fun <T> ChoiceRow(choices: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             ) { Text(label, maxLines = 1) }
         }
     }
+}
+
+/** Asks before an action that cannot be undone. */
+@Composable
+fun Confirm(question: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton({
+                onDismiss()
+                onConfirm()
+            }) { Text(action) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(LocalStrings.current.cancel) } },
+        text = { Text(question, style = MaterialTheme.typography.bodyLarge) },
+    )
 }

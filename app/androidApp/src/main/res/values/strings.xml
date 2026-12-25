@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Yatzo</string>
-    <string name="asset_statements" translatable="false">[{\"include\": \"https://yatzo.federicoraponi.it/.well-known/assetlinks.json\"}]</string>
     <color name="icon_background">#006C47</color>
     <style name="Theme.Yatzo" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

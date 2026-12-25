@@ -114,6 +114,19 @@ data class Sheet(val options: GameOptions = GameOptions(), val moves: List<Move>
         return copy(moves = moves + complete)
     }
 
+    /** The sheet when [category] was scored: it tells which values were possible. */
+    fun before(category: Category) = copy(moves = moves.takeWhile { it.category != category })
+
+    /**
+     * Corrects the move of a box, wherever it is. The later moves are checked
+     * again, because extra Yahtzees depend on what came before: null if one fails.
+     */
+    fun replace(category: Category, move: Move): Sheet? {
+        val start = before(category)
+        val later = moves.drop(start.moves.size + 1)
+        return later.fold(start.play(move)) { sheet, next -> sheet?.play(next) }
+    }
+
     fun undo() = copy(moves = moves.dropLast(1))
 
     /** True when one more Yahtzee is worth the bonus. */

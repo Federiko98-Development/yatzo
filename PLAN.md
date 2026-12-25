@@ -1,7 +1,7 @@
 # Yatzo: piano di progetto
 
 Segnapunti per Yahtzee, per Android e web, usato soprattutto da telefono. I dadi si tirano sul tavolo; l'app tiene i punti.
-Stato: **approvato** il 25 dicembre 2026, fase 0 in corso.
+Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 
 ## 1. Decisioni
 
@@ -17,7 +17,7 @@ Stato: **approvato** il 25 dicembre 2026, fase 0 in corso.
 | Dispositivi | Un telefono può segnare per più giocatori; sono ammessi spettatori |
 | Disconnessioni | Posto riservato; l'host può segnare per l'assente, saltarlo o rimuoverlo |
 | Account | Facoltativo, con passkey e OTP via email. Nessuna password |
-| Extra inclusi | Storico e statistiche, rivincita, reazioni e festeggiamenti, tabellone |
+| Extra inclusi | Storico e statistiche, rivincita, reazioni (otto frasi pronte) e festeggiamenti, tabellone |
 | Aspetto | Material 3 Expressive, palette propria, colori dinamici opzionali su Android 12+, chiaro e scuro |
 | Lingue | Italiano e inglese |
 | Distribuzione | Web sul tuo server (Portainer + NPM); APK da scaricare |
@@ -111,6 +111,7 @@ yatzo/
   server/               Go: cmd, internal/{http,ws,game,rules,auth,store,mail}
   rules-tests/          casi di test JSON condivisi
   deploy/               compose per Portainer, .env.example
+  selfhost/             compose e .env.example per chi lo ospita da sé
   .github/workflows/
 ```
 
@@ -144,21 +145,23 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 
 | Metodo | Percorso | Scopo |
 |---|---|---|
-| POST | `/api/auth/otp/request`, `/verify` | Codice via email: registrazione, accesso, recupero |
+| POST | `/api/auth/code`, `/api/auth/verify` | Codice via email: registrazione, accesso, recupero |
 | POST | `/api/auth/passkey/{register,login}/{begin,finish}` | Passkey |
-| GET/DELETE | `/api/auth/passkeys` | Gestione passkey |
+| DELETE | `/api/auth/passkeys/{id}` | Rimuove una passkey (l'elenco è nel profilo) |
+| POST | `/api/auth/logout` | Uscita |
 | GET/PATCH/DELETE | `/api/me` | Profilo, eliminazione account |
 | POST | `/api/lobbies` | Crea lobby |
 | GET | `/api/lobbies/{code}` | Anteprima prima di entrare |
 | POST | `/api/lobbies/{code}/join` | Entra come giocatore o spettatore |
-| GET | `/api/games`, `/api/games/{id}`, `/api/stats` | Storico e statistiche |
+| POST | `/api/lobbies/{code}/rematch` | Nuova lobby con gli stessi giocatori |
+| GET | `/api/games`, `/api/games/{code}` | Storico e dettaglio; le statistiche le calcola l'app |
 | POST | `/api/games/import` | Importa partite ospite |
 | GET | `/api/meta`, `/healthz` | Versione minima dell'app, stato |
 | GET | `/api/lobbies/{code}/qr` | Link d'invito e QR, disegnato dall'app |
 | GET | `/ws/lobbies/{code}` | Canale in tempo reale |
 
 - **Identità:** il telefono genera un token segreto e lo conserva; il server ne usa solo l'hash. Nelle richieste sta in `Authorization: Bearer`, sul WebSocket nel primo messaggio (`hello`).
-- **Dal telefono:** `player.add`, `player.remove`, `leave`, `move`, `correct`, `contest`, `contest.confirm`, `ping`; solo l'host: `options.set`, `order.set`, `order.shuffle`, `start`, `skip`, `reveal`. In fase 4: reazioni e rivincita.
+- **Dal telefono:** `player.add`, `player.remove`, `leave`, `move`, `correct`, `contest`, `contest.confirm`, `ping`; solo l'host: `options.set`, `order.set`, `order.shuffle`, `start`, `skip`, `reveal`. Tutti: `react`, con il numero della frase.
 - **Dal server:** `snapshot` (tutto lo stato visibile a quel telefono), `error`, `pong`.
 - **Turno saltato:** la casella resta da riempire; il giocatore recupera i turni persi alla fine. Se non torna, l'host può segnare per lui o rimuoverlo.
 - **Contestazione:** una per persona su ogni versione della giocata, per evitare abusi. L'host può chiuderla se chi ha segnato non risponde.
@@ -167,23 +170,24 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 
 | Tabella | Contenuto |
 |---|---|
-| `users` | email, nome, avatar, lingua |
+| `users` | email, nome, avatar, lingua, dadi e dado d'oro sbloccati |
 | `passkeys` | credenziale, chiave pubblica, contatore, nome |
-| `otp_codes` | hash, scopo, scadenza, tentativi |
 | `sessions` | hash del token, scadenza |
 | `lobbies` | una riga per lobby: codice, scadenza e stato completo in JSONB (giocatori, giocate, contestazioni) |
 | `solo_games` | partite ospite importate |
 
+- I codici via email restano solo in memoria: durano 10 minuti e c'è una sola istanza.
 - Migrazioni SQL versionate, non `AutoMigrate`, per non rischiare modifiche impreviste ai dati reali.
 - Le lobby mai iniziate scadono dopo 24 ore; le partite ferme vengono chiuse dopo 7 giorni.
 - Eliminando l'account si cancellano email, passkey e sessioni; nelle partite altrui resta "Giocatore eliminato".
 
 ## 7. Accesso e sicurezza
 
-- **Registrazione:** email → codice OTP → creazione passkey.
+- **Registrazione:** email → codice OTP; la passkey si può aggiungere dal profilo.
 - **Accesso:** passkey. **Recupero:** codice via email, poi nuova passkey. Chi controlla la casella email controlla quindi l'account; a ogni recupero e nuova passkey parte un avviso via email.
-- **OTP:** 6 cifre, valido 10 minuti, 5 tentativi, uso singolo, salvato solo come hash, invii limitati per email e IP. La risposta è identica se l'email esiste o no.
-- **Sessioni:** cookie `HttpOnly` sul web, archivio cifrato su Android.
+- **Dadi segreti e dado d'oro:** la sorpresa della home sblocca i dadi da tirare nelle partite e poi un simbolo per le lobby, salvati sul dispositivo. Al login passano al profilo se erano già sbloccati; da loggati si salvano subito sul profilo e valgono su ogni dispositivo.
+- **OTP:** 6 cifre, valido 10 minuti, 5 tentativi, uso singolo, mai scritto nel database, invii limitati per email e IP. La risposta è identica se l'email esiste o no.
+- **Sessioni:** cookie `HttpOnly` sul web, archivio cifrato con Android Keystore sull'app.
 - **Codici lobby:** 6 caratteri senza simboli ambigui (niente 0/O, 1/I), tentativi limitati per IP.
 - **WebSocket:** controllo dell'origine, autenticazione, limiti di dimensione e frequenza.
 - **Android:** passkey e link del QR richiedono `/.well-known/assetlinks.json` con l'impronta della firma dell'app. La chiave di firma va conservata bene: se si perde, non si possono più aggiornare le app installate.
@@ -223,8 +227,8 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 | **0. Fondamenta** | Struttura, CI, deploy minimo sul dominio, prove tecniche | Su iPhone, Android web e APK funzionano testo, WebSocket e passkey di prova, dal dominio reale |
 | **1. Regole e ospite** (fatta) | Regole Kotlin + Go, tema Expressive, partita ospite, IT/EN | I casi condivisi passano in entrambi i linguaggi; partita completa in modalità aereo su Android |
 | **2. Lobby** (fatta) | Codice, QR, turni, avvisi, contestazioni, rivelazione, riconnessione | 4 dispositivi completano una partita con blocchi schermo e cambio host; i test di segretezza passano |
-| **3. Account** | OTP, passkey, recupero, import, eliminazione | Registrazione su Android, accesso sul web, recupero via email |
-| **4. Extra** | Storico, statistiche, rivincita, reazioni, tabellone | Ogni funzione provata su Android e web |
+| **3. Account** (fatta) | OTP, passkey, recupero, import, eliminazione | Registrazione su Android, accesso sul web, recupero via email |
+| **4. Extra** (fatta) | Storico, statistiche, rivincita, reazioni, tabellone | Ogni funzione provata su Android e web |
 | **5. Rifinitura** | Accessibilità, prestazioni, ripristino backup, guida | Backup ripristinato davvero; release 1.0 installata |
 
 ## 11. Idee aggiuntive

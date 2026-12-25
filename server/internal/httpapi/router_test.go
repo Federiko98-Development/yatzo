@@ -10,10 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/coder/websocket"
-
+	"github.com/Federiko98-Development/yatzo/server/internal/account"
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
 )
@@ -34,11 +32,16 @@ func newServer(t *testing.T, db Pinger) *httptest.Server {
 			t.Fatal(err)
 		}
 	}
+	hub := lobby.NewHub(lobby.NewMemoryStore())
+	accounts, err := account.New(account.Options{RPID: "localhost", RPOrigins: []string{"http://localhost"}}, nil, nil, hub)
+	if err != nil {
+		t.Fatal(err)
+	}
 	h, err := New(config.Config{
 		PublicURL: "http://localhost", RPID: "localhost", RPOrigins: []string{"http://localhost"},
-		WebDir: dir, Version: "abc", SpikeEnabled: true,
+		WebDir: dir, Version: "abc",
 		AndroidPackage: "it.example", AndroidFingerprints: []string{"AA:BB"},
-	}, db, lobby.NewHub(lobby.NewMemoryStore()))
+	}, db, hub, accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,46 +111,5 @@ func TestAssetLinks(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q in %s", want, body)
 		}
-	}
-}
-
-func TestEcho(t *testing.T) {
-	srv := newServer(t, nil)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	conn, _, err := websocket.Dial(ctx, srv.URL+"/ws/echo", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.CloseNow()
-	if err := conn.Write(ctx, websocket.MessageText, []byte("ciao")); err != nil {
-		t.Fatal(err)
-	}
-	if _, data, err := conn.Read(ctx); err != nil || string(data) != "echo: ciao" {
-		t.Errorf("got %q, %v", data, err)
-	}
-
-	_, res, err := websocket.Dial(ctx, srv.URL+"/ws/echo", &websocket.DialOptions{
-		HTTPHeader: http.Header{"Origin": {"https://evil.example"}},
-	})
-	if err == nil || res == nil || res.StatusCode != http.StatusForbidden {
-		t.Errorf("foreign origin must be refused, got %v", err)
-	}
-}
-
-func TestPasskeySessions(t *testing.T) {
-	srv := newServer(t, nil)
-	res, err := http.Post(srv.URL+"/api/spike/passkey/register/begin", "application/json", nil)
-	if err != nil || res.StatusCode != 200 {
-		t.Fatalf("begin: %v %v", res, err)
-	}
-	res.Body.Close()
-	res, err = http.Post(srv.URL+"/api/spike/passkey/login/finish?session=nope", "application/json", strings.NewReader("{}"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
-	if res.StatusCode != 400 {
-		t.Errorf("unknown session: got %d, want 400", res.StatusCode)
 	}
 }

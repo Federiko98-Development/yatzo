@@ -74,7 +74,7 @@ func (c *conn) write(ctx context.Context) {
 
 // serve runs the channel of one device. The first message carries the token,
 // so that it never appears in a URL or in the logs.
-func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code string, failed func()) {
+func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code, user string, failed func()) {
 	// Accept refuses browser requests coming from another origin.
 	ws, err := websocket.Accept(w, req, nil)
 	if err != nil {
@@ -119,6 +119,13 @@ func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code string, faile
 	}
 	defer h.release(r)
 
+	// Who signs in during a game finds it in the history too.
+	if user != "" && r.claimable(user, member) {
+		if err := r.change(func(l *game.Lobby) error { l.Claim(user, member); return nil }); err != nil {
+			slog.Error("claim player", "error", err)
+		}
+	}
+
 	ctx, cancel := context.WithCancel(req.Context())
 	defer cancel()
 	c := &conn{ws: ws, member: member, out: make(chan []byte, 32), cancel: cancel}
@@ -133,6 +140,7 @@ func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code string, faile
 
 func (r *room) read(ctx context.Context, c *conn) {
 	limit := rate.NewLimiter(5, 20)
+	reactions := rate.NewLimiter(1, 3)
 	for {
 		_, data, err := c.ws.Read(ctx)
 		if err != nil {
@@ -152,6 +160,12 @@ func (r *room) read(ctx context.Context, c *conn) {
 			}{"pong"})
 			continue
 		}
+		if action.Type == "react" {
+			if action.Reaction >= 0 && action.Reaction < game.Reactions && reactions.Allow() {
+				r.react(c, action.Reaction)
+			}
+			continue
+		}
 		err = r.change(func(l *game.Lobby) error { return l.Apply(c.member, action, r.online) })
 		if err != nil {
 			c.send(errorMessage{"error", errorCode(err)})
@@ -160,6 +174,28 @@ func (r *room) read(ctx context.Context, c *conn) {
 			return
 		}
 	}
+}
+
+// react shows a phrase to everyone who is connected now. Nothing is saved.
+func (r *room) react(from *conn, reaction int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	name, avatar := r.state.FirstPlayer(from.member)
+	for c := range r.conns {
+		c.send(struct {
+			Type     string `json:"type"`
+			Name     string `json:"name"`
+			Avatar   int    `json:"avatar"` // -1: a spectator
+			Reaction int    `json:"reaction"`
+		}{"reaction", name, avatar, reaction})
+	}
+}
+
+func (r *room) claimable(user, member string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	copied, err := clone(r.state)
+	return err == nil && copied.Claim(user, member)
 }
 
 func errorCode(err error) string {

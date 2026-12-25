@@ -20,6 +20,8 @@ type Store interface {
 	SaveLobby(context.Context, *game.Lobby) error
 	LoadLobby(context.Context, string) (*game.Lobby, error) // ErrNotFound
 	DeleteStaleLobbies(context.Context) (int64, error)
+	// LobbiesOf finds those with a player of the account, or of the device when user is empty.
+	LobbiesOf(ctx context.Context, user, member string) ([]*game.Lobby, error)
 }
 
 // MemoryStore is for tests and for running without a database.
@@ -60,3 +62,22 @@ func (s *MemoryStore) LoadLobby(_ context.Context, code string) (*game.Lobby, er
 }
 
 func (s *MemoryStore) DeleteStaleLobbies(context.Context) (int64, error) { return 0, nil }
+
+func (s *MemoryStore) LobbiesOf(_ context.Context, user, member string) ([]*game.Lobby, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var list []*game.Lobby
+	for _, data := range s.lobbies {
+		var l game.Lobby
+		if err := json.Unmarshal(data, &l); err != nil {
+			return nil, err
+		}
+		for _, p := range l.Players {
+			if (user != "" && p.User == user) || (user == "" && p.Owner == member) {
+				list = append(list, &l)
+				break
+			}
+		}
+	}
+	return list, nil
+}

@@ -15,8 +15,11 @@ const (
 	MaxPlayers = 10
 	MinPlayers = 2
 	Avatars    = 10
-	maxMembers = 40
-	maxName    = 20
+
+	// GoldenAvatar is a secret of the app: given only to who asks for it.
+	GoldenAvatar = 10
+	maxMembers   = 40
+	maxName      = 20
 )
 
 // Error is a refusal with a stable code: the app turns it into a message.
@@ -56,7 +59,8 @@ type Member struct {
 
 type Player struct {
 	ID      string      `json:"id"`
-	Owner   string      `json:"owner"` // the member who scores for this player
+	Owner   string      `json:"owner"`          // the member who scores for this player
+	User    string      `json:"user,omitempty"` // account of the person, never sent to the others
 	Name    string      `json:"name"`
 	Avatar  int         `json:"avatar"`
 	Removed bool        `json:"removed,omitempty"`
@@ -70,6 +74,9 @@ type LastMove struct {
 	Move        rules.Move `json:"move"`
 	Version     int        `json:"version"` // grows with every move and correction
 	ContestedBy []string   `json:"contestedBy,omitempty"`
+
+	// Before is set when an older move has been corrected.
+	Before *rules.Move `json:"before,omitempty"`
 }
 
 type Contest struct {
@@ -98,7 +105,9 @@ type Lobby struct {
 	Last      *LastMove       `json:"last,omitempty"`
 	Contest   *Contest        `json:"contest,omitempty"`
 	Contests  []ContestRecord `json:"contests,omitempty"`
+	Next      string          `json:"next,omitempty"` // code of the rematch
 	CreatedAt time.Time       `json:"createdAt"`
+	Ended     time.Time       `json:"ended,omitzero"` // when the ranking was revealed
 }
 
 func New(code, host string, options rules.Options, now time.Time) *Lobby {
@@ -108,7 +117,7 @@ func New(code, host string, options rules.Options, now time.Time) *Lobby {
 // Join adds a device, with a player unless it only wants to watch. Joining
 // twice is fine: the second time nothing changes.
 func (l *Lobby) Join(id, name string, avatar int, spectator bool) error {
-	name, err := cleanName(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return err
 	}
@@ -212,17 +221,23 @@ func (l *Lobby) freeName(name string) string {
 }
 
 func (l *Lobby) freeAvatar(wanted int) int {
+	free := func(avatar int) bool {
+		return !slices.ContainsFunc(l.Players, func(p Player) bool { return p.Avatar == avatar })
+	}
+	if wanted == GoldenAvatar && free(wanted) {
+		return wanted
+	}
 	wanted = ((wanted % Avatars) + Avatars) % Avatars
 	for i := range Avatars {
-		avatar := (wanted + i) % Avatars
-		if !slices.ContainsFunc(l.Players, func(p Player) bool { return p.Avatar == avatar }) {
+		if avatar := (wanted + i) % Avatars; free(avatar) {
 			return avatar
 		}
 	}
 	return wanted
 }
 
-func cleanName(name string) (string, error) {
+// CleanName tidies a name, or refuses it.
+func CleanName(name string) (string, error) {
 	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool {
 		return unicode.IsSpace(r) || !unicode.IsPrint(r)
 	}), " ")

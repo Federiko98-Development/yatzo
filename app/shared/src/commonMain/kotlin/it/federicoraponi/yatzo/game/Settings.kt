@@ -20,9 +20,18 @@ data class Settings(
     /** Name and avatar used in the last lobby. */
     val name: String = "",
     val avatar: Int = 0,
+    /** Taps on the die of the home, up to [GOLD_TAPS]: they unlock its secrets for good. */
+    val logoTaps: Int = 0,
+    /** The golden die of the home has been found. */
+    val golden: Boolean = false,
     /** Rules chosen for the last game, proposed again for the next one. */
     val lastOptions: GameOptions = GameOptions(),
-)
+) {
+    val hasDice get() = golden || logoTaps >= DICE_TAPS
+}
+
+const val DICE_TAPS = 32
+const val GOLD_TAPS = 100
 
 class SettingsStore(private val store: LocalStore) {
     var value by mutableStateOf(store.load<Settings>(KEY) ?: Settings())

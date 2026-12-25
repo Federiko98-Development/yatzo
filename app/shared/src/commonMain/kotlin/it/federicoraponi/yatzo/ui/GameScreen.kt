@@ -1,12 +1,15 @@
 package it.federicoraponi.yatzo.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -23,6 +26,7 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,11 +53,18 @@ import it.federicoraponi.yatzo.rules.Sheet
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GameScreen(games: GuestGames, settings: SettingsStore, onBack: () -> Unit) {
+fun GameScreen(games: GuestGames, previousBest: Int?, settings: SettingsStore, onBack: () -> Unit) {
     val strings = LocalStrings.current
     val haptics = LocalHapticFeedback.current
-    val sheet = games.current ?: Sheet()
+    // The game goes away while the screen is still closing: keep the last one in view.
+    val latest = remember { mutableStateOf(Sheet()) }
+    games.current?.let { latest.value = it }
+    val sheet = latest.value
+    var fixing by remember { mutableStateOf<Category?>(null) }
     var editing by remember { mutableStateOf<Category?>(null) }
+    val dice = rememberDice(sheet.moves.size)
+    var rolling by rememberSaveable { mutableStateOf(false) }
+    var ending by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     var cheer by remember { mutableStateOf<Cheer?>(null) }
     val scroll = rememberScrollState()
@@ -82,9 +94,12 @@ fun GameScreen(games: GuestGames, settings: SettingsStore, onBack: () -> Unit) {
                     .widthIn(max = if (wide) 960.dp else ContentWidth)
                     .padding(horizontal = 16.dp),
             ) {
-                BackButton(onBack)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    BackButton(onBack)
+                    if (settings.value.hasDice && !sheet.score.complete) RollDiceButton { rolling = true }
+                }
                 val score = sheet.score
-                val best = games.previousBest ?: 0
+                val best = previousBest ?: 0
                 TotalCard(
                     sheet,
                     note = when {
@@ -93,7 +108,13 @@ fun GameScreen(games: GuestGames, settings: SettingsStore, onBack: () -> Unit) {
                         else -> strings.record(best)
                     },
                 )
-                Sections(sheet, wide) { editing = it }
+                Sections(sheet, wide, onPick = { editing = it }, onFix = { fixing = it })
+                if (!score.complete) {
+                    TextButton(
+                        { ending = true },
+                        Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp),
+                    ) { Text(strings.endGame, color = MaterialTheme.colorScheme.error) }
+                }
                 Spacer(Modifier.height(96.dp)) // room for the toolbar
             }
         }
@@ -110,10 +131,22 @@ fun GameScreen(games: GuestGames, settings: SettingsStore, onBack: () -> Unit) {
             ToolbarButton(strings.newGame, YatzoIcons.Restart) { choosing = true }
         }
 
+        if (rolling) SecretDice(dice, settings, show = false) { rolling = false }
         CheerOverlay(cheer) { cheer = null }
     }
 
+    fixing?.let { box ->
+        FixSheet(sheet, box, onDismiss = { fixing = null }) { move ->
+            if (games.fix(box, move)) fixing = null
+        }
+    }
     editing?.let { ScoreSheet(sheet, it, onDismiss = { editing = null }, onPlay = ::play) }
+    if (ending) {
+        Confirm(strings.endGameQuestion, strings.endGame, { ending = false }) {
+            games.abandon()
+            onBack()
+        }
+    }
     if (choosing) {
         NewGameSheet(games, settings, onDismiss = { choosing = false }) {
             choosing = false

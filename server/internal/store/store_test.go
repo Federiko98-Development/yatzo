@@ -53,7 +53,8 @@ func TestLobbies(t *testing.T) {
 	if n, err := s.DeleteStaleLobbies(ctx); n != 0 || err != nil {
 		t.Errorf("fresh lobby deleted: %d %v", n, err)
 	}
-	s.db.Exec("UPDATE lobbies SET updated_at = now() - interval '8 days'")
+	// Only this one: other packages test on the same database meanwhile.
+	s.db.Exec("UPDATE lobbies SET updated_at = now() - interval '8 days' WHERE code = 'ABC234'")
 	if n, err := s.DeleteStaleLobbies(ctx); n != 1 || err != nil {
 		t.Errorf("stale lobby kept: %d %v", n, err)
 	}

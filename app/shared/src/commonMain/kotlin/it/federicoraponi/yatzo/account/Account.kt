@@ -1,0 +1,205 @@
+package it.federicoraponi.yatzo.account
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.ktor.http.HttpMethod
+import it.federicoraponi.yatzo.LocalStore
+import it.federicoraponi.yatzo.PasskeyClient
+import it.federicoraponi.yatzo.game.DICE_TAPS
+import it.federicoraponi.yatzo.game.GuestGames
+import it.federicoraponi.yatzo.game.Place
+import it.federicoraponi.yatzo.game.SettingsStore
+import it.federicoraponi.yatzo.game.load
+import it.federicoraponi.yatzo.game.save
+import it.federicoraponi.yatzo.net.ApiException
+import it.federicoraponi.yatzo.net.Server
+import it.federicoraponi.yatzo.net.apiJson
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+
+@Serializable
+data class Profile(
+    val email: String,
+    val name: String = "",
+    val avatar: Int = 0,
+    val dice: Boolean = false,
+    val golden: Boolean = false,
+    val passkeys: List<Passkey> = emptyList(),
+)
+
+@Serializable
+data class Passkey(val id: String, val createdAt: Long)
+
+/**
+ * The optional account. Name, avatar and secrets always live in the settings,
+ * which work without an account too: here they are kept equal to the server.
+ */
+class Account(
+    private val server: Server,
+    private val prompt: PasskeyClient,
+    private val store: LocalStore,
+    private val settings: SettingsStore,
+    private val games: GuestGames,
+    private val history: History,
+) {
+    /** [settled]: the person has decided about the games played before signing in. */
+    @Serializable
+    private data class Saved(val profile: Profile? = null, val settled: Boolean = false)
+
+    private var saved by mutableStateOf(store.load<Saved>(KEY) ?: Saved())
+
+    /** Null for a guest. */
+    val profile get() = saved.profile
+    val settled get() = saved.settled
+
+    suspend fun sendCode(email: String, language: String) {
+        server.call(HttpMethod.Post, "/auth/code", apiJson.encodeToString(Code(email.trim(), language = language)))
+    }
+
+    // The games of this device are read while it is still a guest, to ask about them.
+    suspend fun signIn(email: String, code: String, language: String) {
+        history.refresh()
+        enter(server.call(HttpMethod.Post, "/auth/verify", apiJson.encodeToString(Code(email.trim(), code, language))))
+    }
+
+    suspend fun signInWithPasskey() = enter(ceremony("login") { prompt.get(it).also { history.refresh() } })
+
+    suspend fun addPasskey() = receive(ceremony("register", prompt::create))
+
+    suspend fun removePasskey(id: String) = receive(server.call(HttpMethod.Delete, "/auth/passkeys/$id"))
+
+    suspend fun signOut() {
+        push() // the last changes, before they leave this device
+        sync()
+        server.call(HttpMethod.Post, "/auth/logout")
+        forget()
+    }
+
+    suspend fun delete() {
+        server.call(HttpMethod.Delete, "/me")
+        forget()
+    }
+
+    /** Reads what changed on other devices. */
+    suspend fun refresh() {
+        if (profile == null) return
+        quietly { receive(server.call(HttpMethod.Get, "/me")) }
+    }
+
+    /** Sends name, avatar and secrets when they differ. */
+    suspend fun push() {
+        val known = profile ?: return
+        val now = settings.value
+        val same = (now.name.isBlank() || now.name == known.name) && now.avatar == known.avatar &&
+            now.hasDice == known.dice && now.golden == known.golden
+        if (same) return
+        val change = Change(now.name.takeIf { it.isNotBlank() }, now.avatar, now.hasDice, now.golden)
+        quietly { receive(server.call(HttpMethod.Patch, "/me", apiJson.encodeToString(change))) }
+    }
+
+    /** Adds the games of this device to the account, or leaves them here. */
+    suspend fun settleImport(add: Boolean) {
+        if (add) {
+            server.call(HttpMethod.Post, "/games/import", apiJson.encodeToString(Import(emptyList(), device = true)))
+        } else {
+            games.move(games.pending, Place.Device)
+        }
+        update(saved.copy(settled = true))
+    }
+
+    /** Uploads the solo games finished since the last time. */
+    suspend fun sync() {
+        if (profile == null || !settled) return
+        quietly {
+            for (part in games.pending.chunked(MAX_IMPORT)) {
+                val place = try {
+                    val body = Import(part.map { PlayedGame(it.finishedAt, it.sheet) }, device = false)
+                    server.call(HttpMethod.Post, "/games/import", apiJson.encodeToString(body))
+                    Place.Account
+                } catch (e: ApiException) {
+                    if (e.code != "invalid_score") throw e
+                    Place.Device // it would be refused forever
+                }
+                games.move(part, place)
+            }
+        }
+    }
+
+    private suspend fun ceremony(name: String, ask: suspend (String) -> String): String {
+        val begin = apiJson.decodeFromString<Ceremony>(server.call(HttpMethod.Post, "/auth/passkey/$name/begin"))
+        val answer = ask(begin.options.toString())
+        return server.call(HttpMethod.Post, "/auth/passkey/$name/finish?session=${begin.session}", answer)
+    }
+
+    private fun enter(answer: String) {
+        val nothing = games.pending.isEmpty() && history.lobbyGames == 0
+        receive(answer)
+        update(saved.copy(settled = nothing))
+        history.clear() // the list of this device: the one of the account comes next
+    }
+
+    /** What changed on the server wins; the rest of the settings stays and is sent by [push]. */
+    private fun receive(answer: String) {
+        val fresh = apiJson.decodeFromString<Profile>(answer)
+        val known = profile
+        val changed = if (known == null) fresh.name.isNotEmpty() else fresh.avatar != known.avatar
+        update(saved.copy(profile = fresh))
+        settings.update {
+            copy(
+                name = if (fresh.name.isNotEmpty() && fresh.name != known?.name) fresh.name else name,
+                avatar = if (changed) fresh.avatar else avatar,
+                golden = golden || fresh.golden,
+                logoTaps = if (fresh.dice) logoTaps.coerceAtLeast(DICE_TAPS) else logoTaps,
+            )
+        }
+    }
+
+    /** What belongs to the profile leaves this device with it. */
+    private fun forget() {
+        val gone = profile
+        server.forgetSession()
+        games.dropUploaded()
+        history.clear()
+        update(Saved())
+        settings.update {
+            copy(
+                name = "",
+                avatar = 0,
+                golden = golden && gone?.golden != true,
+                logoTaps = if (gone?.dice == true) 0 else logoTaps,
+            )
+        }
+    }
+
+    /** For work in the background: without network it is done again later. */
+    private suspend fun quietly(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: ApiException) {
+            if (e.code == "signed_out") forget()
+        }
+    }
+
+    private fun update(next: Saved) {
+        saved = next
+        store.save(KEY, next)
+    }
+
+    @Serializable
+    private data class Code(val email: String, val code: String? = null, val language: String)
+
+    @Serializable
+    private data class Change(val name: String?, val avatar: Int, val dice: Boolean, val golden: Boolean)
+
+    @Serializable
+    private data class Ceremony(val session: String, val options: JsonObject)
+
+    @Serializable
+    private data class Import(val games: List<PlayedGame>, val device: Boolean)
+
+    private companion object {
+        const val KEY = "account"
+        const val MAX_IMPORT = 40 // same on the server
+    }
+}

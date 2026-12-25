@@ -21,8 +21,12 @@ private fun pushHistory() {
     js("window.history.pushState(null, '')")
 }
 
-private fun popHistory() {
-    js("window.history.back()")
+private fun popHistory(steps: Int) {
+    js("window.history.go(-steps)")
+}
+
+private fun afterThisFrame(callback: () -> Unit) {
+    js("window.setTimeout(function () { callback(); }, 0)")
 }
 
 private fun onHistoryPop(callback: () -> Unit) {
@@ -46,6 +50,11 @@ private fun shareText(text: String) {
     js("{ if (navigator.share) navigator.share({ url: text }).catch(function () {}); else navigator.clipboard.writeText(text); }")
 }
 
+private fun localDate(millis: Double, language: String): String =
+    js("new Date(millis).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' })")
+
+actual fun formatDate(millis: Long, language: String): String = localDate(millis.toDouble(), language)
+
 class WebPlatform : Platform(pageOrigin(), WebPasskeyClient(), WebLocalStore()) {
     init {
         invite = inviteCode(pagePath())
@@ -59,15 +68,35 @@ class WebPlatform : Platform(pageOrigin(), WebPasskeyClient(), WebLocalStore()) 
     override fun share(text: String) = shareText(text)
 }
 
-/** One page listener for the whole session; [current] is the screen that wants the back button. */
+/** One page listener for the whole session. The last handler is the screen on top: it gets the back button. */
 private object BrowserBack {
-    var current: (() -> Unit)? = null
+    private val handlers = mutableListOf<() -> Unit>()
+
+    /** Jumps back made by the app itself, not by the user. */
+    private var ownJumps = 0
+
+    /** Entries to drop: a sheet and its page can close together, and need a single jump. */
+    private var toDrop = 0
 
     init {
         onHistoryPop {
-            val handler = current
-            current = null
-            handler?.invoke()
+            if (ownJumps > 0) ownJumps-- else handlers.removeLastOrNull()?.invoke()
+        }
+    }
+
+    fun add(handler: () -> Unit) {
+        handlers += handler
+        pushHistory()
+    }
+
+    fun remove(handler: () -> Unit) {
+        // Still there when the screen was left with a button inside the app: drop the history entry too.
+        if (handlers.remove(handler)) {
+            if (toDrop++ == 0) afterThisFrame {
+                ownJumps++
+                popHistory(toDrop)
+                toDrop = 0
+            }
         }
     }
 }
@@ -77,14 +106,7 @@ actual fun BackHandler(onBack: () -> Unit) {
     val latest by rememberUpdatedState(onBack)
     DisposableEffect(Unit) {
         val handler = { latest() }
-        BrowserBack.current = handler
-        pushHistory()
-        onDispose {
-            // Left with a button inside the app: drop the history entry too.
-            if (BrowserBack.current === handler) {
-                BrowserBack.current = null
-                popHistory()
-            }
-        }
+        BrowserBack.add(handler)
+        onDispose { BrowserBack.remove(handler) }
     }
 }

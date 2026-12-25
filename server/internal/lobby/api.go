@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -15,17 +14,19 @@ import (
 	"rsc.io/qr"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/game"
+	"github.com/Federiko98-Development/yatzo/server/internal/httputil"
 	"github.com/Federiko98-Development/yatzo/server/internal/rules"
 )
 
-// Register adds the routes. publicURL is the start of the links in the QR codes.
-func (h *Hub) Register(r gin.IRouter, publicURL string) {
-	creations := newLimits(rate.Every(20*time.Second), 20)
-	misses := newLimits(rate.Every(6*time.Second), 30) // slows down who guesses codes
+// Register adds the routes. publicURL is the start of the links in the QR codes;
+// userOf gives the account of a request, or "".
+func (h *Hub) Register(r gin.IRouter, publicURL string, userOf func(*http.Request) string) {
+	creations := httputil.NewLimits(rate.Every(20*time.Second), 20)
+	misses := httputil.NewLimits(rate.Every(6*time.Second), 30) // slows down who guesses codes
 
-	r.POST("/api/lobbies", limitBody, func(c *gin.Context) {
-		if !creations.of(c.ClientIP()).Allow() {
-			refuse(c, http.StatusTooManyRequests, "too_many_requests")
+	r.POST("/api/lobbies", httputil.LimitBody(maxMessage), func(c *gin.Context) {
+		if !creations.Of(c.ClientIP()).Allow() {
+			httputil.Refuse(c, http.StatusTooManyRequests, "too_many_requests")
 			return
 		}
 		var body struct {
@@ -33,12 +34,12 @@ func (h *Hub) Register(r gin.IRouter, publicURL string) {
 			Avatar  int            `json:"avatar"`
 			Options *rules.Options `json:"options"`
 		}
-		member, ok := bearer(c)
+		member, ok := Device(c)
 		if !ok || c.ShouldBindJSON(&body) != nil || body.Options == nil {
-			refuse(c, http.StatusBadRequest, "bad_request")
+			httputil.Refuse(c, http.StatusBadRequest, "bad_request")
 			return
 		}
-		code, err := h.create(c.Request.Context(), member, body.Name, body.Avatar, *body.Options)
+		code, err := h.create(c.Request.Context(), member, userOf(c.Request), body.Name, body.Avatar, *body.Options)
 		if err != nil {
 			fail(c, err)
 			return
@@ -46,23 +47,23 @@ func (h *Hub) Register(r gin.IRouter, publicURL string) {
 		c.JSON(http.StatusCreated, gin.H{"code": code})
 	})
 
-	byCode := r.Group("/api/lobbies/:code", limitBody, func(c *gin.Context) {
-		if misses.of(c.ClientIP()).Tokens() < 1 {
-			refuse(c, http.StatusTooManyRequests, "too_many_requests")
+	byCode := r.Group("/api/lobbies/:code", httputil.LimitBody(maxMessage), func(c *gin.Context) {
+		if misses.Of(c.ClientIP()).Tokens() < 1 {
+			httputil.Refuse(c, http.StatusTooManyRequests, "too_many_requests")
 		}
 	})
 	// with loads the lobby of the URL and passes it to the handler.
 	with := func(handle func(*gin.Context, *room, string)) gin.HandlerFunc {
 		return func(c *gin.Context) {
-			member, ok := bearer(c)
+			member, ok := Device(c)
 			if !ok {
-				refuse(c, http.StatusBadRequest, "bad_request")
+				httputil.Refuse(c, http.StatusBadRequest, "bad_request")
 				return
 			}
 			room, err := h.acquire(c.Request.Context(), normalize(c.Param("code")))
 			if err != nil {
 				if errors.Is(err, ErrNotFound) {
-					misses.of(c.ClientIP()).Allow()
+					misses.Of(c.ClientIP()).Allow()
 				}
 				fail(c, err)
 				return
@@ -84,16 +85,33 @@ func (h *Hub) Register(r gin.IRouter, publicURL string) {
 			Spectator bool   `json:"spectator"`
 		}
 		if c.ShouldBindJSON(&body) != nil {
-			refuse(c, http.StatusBadRequest, "bad_request")
+			httputil.Refuse(c, http.StatusBadRequest, "bad_request")
 			return
 		}
+		user := userOf(c.Request)
 		if err := r.change(func(l *game.Lobby) error {
-			return l.Join(member, body.Name, body.Avatar, body.Spectator)
+			err := l.Join(member, body.Name, body.Avatar, body.Spectator)
+			if err == nil && user != "" {
+				l.Claim(user, member)
+			}
+			return err
 		}); err != nil {
 			fail(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": r.code})
+	}))
+	byCode.POST("/rematch", with(func(c *gin.Context, r *room, member string) {
+		if !creations.Of(c.ClientIP()).Allow() {
+			httputil.Refuse(c, http.StatusTooManyRequests, "too_many_requests")
+			return
+		}
+		code, err := h.rematch(c.Request.Context(), r, member)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": code})
 	}))
 	// Rows of dark (1) and light (0) squares: the app draws them.
 	byCode.GET("/qr", with(func(c *gin.Context, r *room, _ string) {
@@ -119,12 +137,12 @@ func (h *Hub) Register(r gin.IRouter, publicURL string) {
 	}))
 
 	r.GET("/ws/lobbies/:code", func(c *gin.Context) {
-		limit := misses.of(c.ClientIP())
+		limit := misses.Of(c.ClientIP())
 		if limit.Tokens() < 1 {
-			refuse(c, http.StatusTooManyRequests, "too_many_requests")
+			httputil.Refuse(c, http.StatusTooManyRequests, "too_many_requests")
 			return
 		}
-		h.serve(c.Writer, c.Request, normalize(c.Param("code")), func() { limit.Allow() })
+		h.serve(c.Writer, c.Request, normalize(c.Param("code")), userOf(c.Request), func() { limit.Allow() })
 	})
 }
 
@@ -137,8 +155,11 @@ func memberID(token string) (string, bool) {
 	return hex.EncodeToString(sum[:]), true
 }
 
-func bearer(c *gin.Context) (string, bool) {
-	token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+// Device identifies who sent a request from the secret token of its device.
+func Device(c *gin.Context) (string, bool) { return DeviceOf(c.Request) }
+
+func DeviceOf(r *http.Request) (string, bool) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
 		return "", false
 	}
@@ -147,53 +168,15 @@ func bearer(c *gin.Context) (string, bool) {
 
 func normalize(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
-func limitBody(c *gin.Context) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxMessage)
-}
-
-func refuse(c *gin.Context, status int, code string) {
-	c.AbortWithStatusJSON(status, gin.H{"error": code})
-}
-
 func fail(c *gin.Context, err error) {
 	var refusal game.Error
 	switch {
 	case errors.Is(err, ErrNotFound):
-		refuse(c, http.StatusNotFound, "not_found")
+		httputil.Refuse(c, http.StatusNotFound, "not_found")
 	case errors.As(err, &refusal):
-		refuse(c, http.StatusConflict, string(refusal))
+		httputil.Refuse(c, http.StatusConflict, string(refusal))
 	default:
 		slog.Error("lobby request", "error", err)
-		refuse(c, http.StatusInternalServerError, "server_error")
+		httputil.Refuse(c, http.StatusInternalServerError, "server_error")
 	}
-}
-
-// limits keeps one rate limiter per IP address.
-type limits struct {
-	every rate.Limit
-	burst int
-	mu    sync.Mutex
-	byIP  map[string]*rate.Limiter
-}
-
-func newLimits(every rate.Limit, burst int) *limits {
-	return &limits{every: every, burst: burst, byIP: map[string]*rate.Limiter{}}
-}
-
-func (l *limits) of(ip string) *rate.Limiter {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if len(l.byIP) > 10_000 {
-		for key, limiter := range l.byIP {
-			if limiter.Tokens() >= float64(l.burst) {
-				delete(l.byIP, key)
-			}
-		}
-	}
-	limiter := l.byIP[ip]
-	if limiter == nil {
-		limiter = rate.NewLimiter(l.every, l.burst)
-		l.byIP[ip] = limiter
-	}
-	return limiter
 }

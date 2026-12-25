@@ -32,54 +32,38 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.designsystem.Avatar
+import it.federicoraponi.yatzo.designsystem.GOLDEN_AVATAR
+import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.designsystem.YatzoTextField
 import it.federicoraponi.yatzo.designsystem.avatarCount
 import it.federicoraponi.yatzo.game.SettingsStore
 import it.federicoraponi.yatzo.inviteCode
 import it.federicoraponi.yatzo.lobby.LobbyApi
-import it.federicoraponi.yatzo.lobby.LobbyException
 import it.federicoraponi.yatzo.lobby.LobbyPreview
 import it.federicoraponi.yatzo.lobby.Phase
+import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.ui.BigButton
+import it.federicoraponi.yatzo.ui.ErrorText
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.OptionSwitches
 import it.federicoraponi.yatzo.ui.Page
+import it.federicoraponi.yatzo.ui.Request
 import it.federicoraponi.yatzo.ui.SectionTitle
 import kotlinx.coroutines.launch
 
 private const val CODE_LENGTH = 6
 private const val MAX_NAME = 20
 
-/** Runs one request at a time and keeps the last error code. */
-private class Request {
-    var running by mutableStateOf(false)
-        private set
-    var error: String? by mutableStateOf(null)
-
-    suspend fun run(block: suspend () -> Unit) {
-        if (running) return
-        running = true
-        error = null
-        try {
-            block()
-        } catch (e: LobbyException) {
-            error = e.code
-        } finally {
-            running = false
-        }
-    }
-}
-
-@Composable
-private fun ErrorText(code: String?) {
-    if (code != null) {
-        Text(LocalStrings.current.error(code), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
-    }
-}
-
 /** Name and avatar of a player. */
 @Composable
-internal fun ProfileFields(label: String, name: String, avatar: Int, onName: (String) -> Unit, onAvatar: (Int) -> Unit) {
+internal fun ProfileFields(
+    label: String,
+    name: String,
+    avatar: Int,
+    golden: Boolean,
+    onName: (String) -> Unit,
+    onAvatar: (Int) -> Unit,
+) {
     val strings = LocalStrings.current
     YatzoTextField(
         value = name,
@@ -90,7 +74,7 @@ internal fun ProfileFields(label: String, name: String, avatar: Int, onName: (St
     )
     SectionTitle(strings.avatarTitle)
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, maxItemsInEachRow = 5) {
-        repeat(avatarCount) { index ->
+        for (index in (0..<avatarCount) + listOfNotNull(GOLDEN_AVATAR.takeIf { golden })) {
             val selected = index == avatar
             Box(
                 Modifier
@@ -99,7 +83,7 @@ internal fun ProfileFields(label: String, name: String, avatar: Int, onName: (St
                     .selectable(selected, role = Role.RadioButton) { onAvatar(index) }
                     .border(3.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
                     .padding(8.dp)
-                    .semantics { contentDescription = strings.avatar(index + 1) },
+                    .semantics { contentDescription = if (index == GOLDEN_AVATAR) strings.goldenDie else strings.avatar(index + 1) },
             ) { Avatar(index, name, size = 40.dp) }
         }
     }
@@ -115,12 +99,12 @@ fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, onBack: () -> Unit
     var options by remember { mutableStateOf(settings.value.lastOptions) }
 
     Page(strings.createLobby, onBack) {
-        ProfileFields(strings.yourName, name, avatar, { name = it }, { avatar = it })
+        ProfileFields(strings.yourName, name, avatar, settings.value.golden, { name = it }, { avatar = it })
         SectionTitle(strings.rules)
         OptionSwitches(options) { options = it }
         Spacer(Modifier.height(16.dp))
         ErrorText(request.error)
-        BigButton(strings.create, enabled = name.isNotBlank() && !request.running) {
+        BigButton(strings.create, YatzoIcons.AddPerson, enabled = name.isNotBlank() && !request.running) {
             settings.update { copy(name = name.trim(), avatar = avatar, lastOptions = options) }
             scope.launch { request.run { onEntered(api.create(name, avatar, options)) } }
         }
@@ -150,11 +134,11 @@ fun JoinLobbyScreen(
     }
     LaunchedEffect(invite) { if (invite != null) search() }
 
-    fun join(spectator: Boolean) {
-        settings.update { copy(name = name.trim(), avatar = avatar) }
+    fun join(spectator: Boolean, boardName: String? = null) {
+        if (boardName == null) settings.update { copy(name = name.trim(), avatar = avatar) }
         scope.launch {
             request.run {
-                api.join(code, name, avatar, spectator)
+                api.join(code, boardName ?: name, avatar, spectator)
                 onEntered(code)
             }
         }
@@ -178,10 +162,10 @@ fun JoinLobbyScreen(
             BigButton(strings.next, enabled = code.length == CODE_LENGTH && !request.running) { scope.launch { search() } }
             if (platform.canScan) {
                 Spacer(Modifier.height(8.dp))
-                BigButton(strings.scan, main = false, enabled = !request.running) {
+                BigButton(strings.scan, YatzoIcons.Scan, main = false, enabled = !request.running) {
                     scope.launch {
                         val text = platform.scanCode() ?: return@launch
-                        code = inviteCode(text) ?: return@launch request.run { throw LobbyException("not_found") }
+                        code = inviteCode(text) ?: return@launch request.run { throw ApiException("not_found") }
                         search()
                     }
                 }
@@ -199,14 +183,20 @@ fun JoinLobbyScreen(
             Modifier.padding(start = 16.dp, bottom = 16.dp),
             style = MaterialTheme.typography.bodyLarge,
         )
-        ProfileFields(strings.yourName, name, avatar, { name = it }, { avatar = it })
+        if (isLargeScreen()) {
+            BigButton(strings.useAsBoard, YatzoIcons.Screen, main = false, enabled = !request.running) {
+                join(spectator = true, boardName = strings.board)
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        ProfileFields(strings.yourName, name, avatar, settings.value.golden, { name = it }, { avatar = it })
         Spacer(Modifier.height(16.dp))
         ErrorText(request.error)
         val ready = name.isNotBlank() && !request.running
         if (canPlay) {
-            BigButton(strings.join, enabled = ready) { join(spectator = false) }
+            BigButton(strings.join, YatzoIcons.Enter, enabled = ready) { join(spectator = false) }
             Spacer(Modifier.height(8.dp))
         }
-        BigButton(strings.watch, main = !canPlay, enabled = ready) { join(spectator = true) }
+        BigButton(strings.watch, YatzoIcons.Watch, main = !canPlay, enabled = ready) { join(spectator = true) }
     }
 }

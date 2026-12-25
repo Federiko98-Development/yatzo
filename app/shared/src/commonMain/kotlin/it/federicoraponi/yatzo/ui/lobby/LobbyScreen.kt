@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,7 +34,10 @@ import it.federicoraponi.yatzo.lobby.LobbyApi
 import it.federicoraponi.yatzo.lobby.LobbyClient
 import it.federicoraponi.yatzo.lobby.Phase
 import it.federicoraponi.yatzo.ui.BackButton
+import it.federicoraponi.yatzo.ui.Confirm
 import it.federicoraponi.yatzo.ui.LocalStrings
+import it.federicoraponi.yatzo.ui.Request
+import kotlinx.coroutines.launch
 
 /** Connects to a lobby and shows the screen of its phase. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -45,6 +49,7 @@ fun LobbyScreen(
     code: String,
     onBack: () -> Unit,
     onLeft: () -> Unit,
+    onEnter: (String) -> Unit,
 ) {
     val strings = LocalStrings.current
     val client = remember(code) { LobbyClient(api, code) }
@@ -57,6 +62,11 @@ fun LobbyScreen(
         onPauseOrDispose {}
     }
 
+    val scope = rememberCoroutineScope()
+    val request = remember { Request() }
+    LaunchedEffect(request.error) { request.error?.let { messages.showSnackbar(texts.error(it)) } }
+    val qr = rememberQr(api, code)
+
     fun leave() {
         client.send(LobbyAction("leave"))
         onLeft()
@@ -65,6 +75,7 @@ fun LobbyScreen(
     Box(Modifier.fillMaxSize().keepScreenOn()) {
         val view = client.view
         val refusal = client.refusal
+        val board = view != null && view.mine.isEmpty() && isLargeScreen()
         when {
             refusal != null -> AlertDialog(
                 onDismissRequest = onLeft,
@@ -75,8 +86,15 @@ fun LobbyScreen(
                 Box(Modifier.safeDrawingPadding().padding(16.dp)) { BackButton(onBack) }
                 LoadingIndicator(Modifier.align(Alignment.Center))
             }
-            view.phase == Phase.Waiting -> WaitingRoom(platform, api, view, client::send, onBack, ::leave)
-            view.phase == Phase.Revealed -> RevealScreen(view, onDone = ::leave)
+            view.phase == Phase.Revealed -> {
+                fun rematch() {
+                    scope.launch { request.run { onEnter(api.rematch(code)) } }
+                }
+                if (board) ScaledForDistance { RevealScreen(view, !request.running, ::rematch, ::leave) }
+                else RevealScreen(view, !request.running, ::rematch, ::leave)
+            }
+            board -> Board(view, qr, onBack)
+            view.phase == Phase.Waiting -> WaitingRoom(platform, view, qr, settings, client::send, onBack, ::leave)
             else -> LobbyGame(view, client.connected, settings, client::send, onBack, ::leave)
         }
 
@@ -88,24 +106,21 @@ fun LobbyScreen(
                 Text(strings.reconnecting, Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
             }
         }
+        if (view != null && view.phase != Phase.Waiting) {
+            val corner = Modifier.safeDrawingPadding().padding(16.dp)
+            if (board) {
+                ScaledForDistance {
+                    Box(Modifier.fillMaxSize()) { ReactionBubbles(client.reactions, corner.align(Alignment.BottomStart)) }
+                }
+            } else {
+                ReactionBubbles(client.reactions, corner.align(Alignment.BottomStart))
+                if (client.connected) {
+                    ReactionButton(corner.align(Alignment.BottomEnd)) { client.send(LobbyAction("react", reaction = it)) }
+                }
+            }
+        }
         SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
     }
-}
-
-/** Asks before an action that cannot be undone. */
-@Composable
-internal fun Confirm(question: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton({
-                onDismiss()
-                onConfirm()
-            }) { Text(action) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(LocalStrings.current.cancel) } },
-        text = { Text(question, style = MaterialTheme.typography.bodyLarge) },
-    )
 }
 
 /** Button that leaves the lobby after a confirmation. */

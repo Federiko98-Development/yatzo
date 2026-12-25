@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,14 +28,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.TurningShape
+import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.lobby.LobbyPlayer
 import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.ranking
 import it.federicoraponi.yatzo.ui.BigButton
+import it.federicoraponi.yatzo.ui.Contests
 import it.federicoraponi.yatzo.ui.FullSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.Page
-import it.federicoraponi.yatzo.ui.SectionTitle
+import it.federicoraponi.yatzo.ui.RankItem
 import it.federicoraponi.yatzo.ui.Sections
 import it.federicoraponi.yatzo.ui.TotalCard
 import kotlinx.coroutines.delay
@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
 /** Ranking from the last place to the first, then the full sheets. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun RevealScreen(view: LobbyView, onDone: () -> Unit) {
+internal fun RevealScreen(view: LobbyView, ready: Boolean, onRematch: () -> Unit, onDone: () -> Unit) {
     val strings = LocalStrings.current
     val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
@@ -90,43 +90,24 @@ internal fun RevealScreen(view: LobbyView, onDone: () -> Unit) {
                 places.indexOf(place.position) >= firstShown,
                 enter = expandVertically(motion.defaultSpatialSpec()) + scaleIn(motion.defaultSpatialSpec()) + fadeIn(),
             ) {
-                SegmentedListItem(
-                    onClick = { reading = place.player },
-                    shapes = ListItemDefaults.segmentedShapes(index, ranked.size),
-                    verticalAlignment = Alignment.CenterVertically,
-                    colors = ListItemDefaults.segmentedColors(
-                        containerColor = if (place.position == 1) colors.tertiaryContainer else colors.surfaceBright,
-                    ),
-                    leadingContent = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("${place.position}", style = MaterialTheme.typography.headlineSmallEmphasized)
-                            Avatar(place.player.avatar, place.player.name)
-                        }
-                    },
-                    trailingContent = {
-                        Text("${place.total}", style = MaterialTheme.typography.headlineSmallEmphasized)
-                    },
-                ) { Text(place.player.name, style = MaterialTheme.typography.titleMedium) }
+                val player = place.player
+                RankItem(place.position, player.avatar, player.name, place.total, index, ranked.size, place.position == 1) {
+                    reading = player
+                }
             }
         }
         if (complete) {
-            if (view.contests.isNotEmpty()) {
-                SectionTitle(strings.contests)
-                view.contests.forEachIndexed { index, contest ->
-                    val box = strings.name(contest.before.category)
-                    val outcome = contest.after?.let { "${strings.name(it.category)} ${it.value}" } ?: strings.contestConfirmed
-                    SegmentedListItem(
-                        shapes = ListItemDefaults.segmentedShapes(index, view.contests.size),
-                        colors = ListItemDefaults.segmentedColors(containerColor = colors.surfaceBright),
-                        supportingContent = { Text("$box ${contest.before.value} → $outcome") },
-                    ) { Text(strings.contestLine(contest.by, view.player(contest.player)?.name.orEmpty())) }
-                }
-            }
+            Contests(view)
             Spacer(Modifier.height(24.dp))
-            BigButton(strings.done, onClick = onDone)
+            BigButton(
+                if (view.next == null) strings.rematch else strings.joinRematch,
+                YatzoIcons.Restart,
+                enabled = ready,
+                onClick = onRematch,
+            )
+            Spacer(Modifier.height(8.dp))
+            BigButton(strings.done, YatzoIcons.Home, main = false, onClick = onDone)
+            Spacer(Modifier.height(56.dp)) // room for the reactions
         }
     }
 

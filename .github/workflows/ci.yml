@@ -95,11 +95,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ github.event_name == 'push' }}
-          tags: ghcr.io/federiko98-development/yatzo:${{ github.sha }}
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
           build-args: VERSION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -113,11 +117,13 @@ jobs:
     concurrency: deploy
     env:
       WEBHOOK: ${{ secrets.PORTAINER_WEBHOOK_URL }}
+      # A fork sets its own address in the repository variables.
+      PUBLIC_URL: ${{ vars.YATZO_PUBLIC_URL || 'https://yatzo.federicoraponi.it' }}
     steps:
       - uses: actions/checkout@v7
       - name: Publish the compose file on the deploy branch
         run: |
-          sed "s/__VERSION__/$GITHUB_SHA/" deploy/compose.yaml > "$RUNNER_TEMP/compose.yaml"
+          sed "s|__IMAGE__|ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA|" deploy/compose.yaml > "$RUNNER_TEMP/compose.yaml"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git fetch --depth 1 origin deploy; then
@@ -136,7 +142,7 @@ jobs:
         if: env.WEBHOOK != ''
         run: |
           for _ in $(seq 40); do
-            if curl -fs --max-time 5 https://yatzo.federicoraponi.it/healthz | grep -q "$GITHUB_SHA"; then
+            if curl -fs --max-time 5 "$PUBLIC_URL/healthz" | grep -q "$GITHUB_SHA"; then
               echo "Online: $GITHUB_SHA"
               exit 0
             fi

@@ -39,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.designsystem.BoxBadge
 import it.federicoraponi.yatzo.designsystem.TurningShape
@@ -134,18 +136,18 @@ private fun UpperBonus(sheet: Sheet) {
     )
 }
 
-/** The two halves of the sheet, side by side when [wide]. Without [onPick] it is read only. */
+/** The two halves of the sheet, side by side when [wide]. [onPick] scores a free box, [onFix] corrects a used one. */
 @Composable
-fun Sections(sheet: Sheet, wide: Boolean, onPick: ((Category) -> Unit)?) {
+fun Sections(sheet: Sheet, wide: Boolean, onPick: ((Category) -> Unit)?, onFix: ((Category) -> Unit)? = null) {
     val strings = LocalStrings.current
     if (wide) {
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Section(strings.upperSection, Category.upper, sheet, Modifier.weight(1f), onPick)
-            Section(strings.lowerSection, Category.lower, sheet, Modifier.weight(1f), onPick)
+            Section(strings.upperSection, Category.upper, sheet, Modifier.weight(1f), onPick, onFix)
+            Section(strings.lowerSection, Category.lower, sheet, Modifier.weight(1f), onPick, onFix)
         }
     } else {
-        Section(strings.upperSection, Category.upper, sheet, onPick = onPick)
-        Section(strings.lowerSection, Category.lower, sheet, onPick = onPick)
+        Section(strings.upperSection, Category.upper, sheet, onPick = onPick, onFix = onFix)
+        Section(strings.lowerSection, Category.lower, sheet, onPick = onPick, onFix = onFix)
     }
 }
 
@@ -157,6 +159,7 @@ private fun Section(
     sheet: Sheet,
     modifier: Modifier = Modifier,
     onPick: ((Category) -> Unit)?,
+    onFix: ((Category) -> Unit)?,
 ) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
@@ -164,19 +167,24 @@ private fun Section(
         SectionTitle(title)
         categories.forEachIndexed { index, category ->
             val move = sheet[category]
+            val onClick = if (move == null) onPick else onFix
+            val container = if (move == null) colors.surfaceBright else colors.surfaceContainerHighest
+            val trailing = if (move == null) colors.onSurfaceVariant else colors.primary
             SegmentedListItem(
-                onClick = { onPick?.invoke(category) },
+                onClick = { onClick?.invoke(category) },
                 modifier = Modifier.semantics {
                     contentDescription = "${strings.name(category)}, ${move?.value ?: strings.free}"
+                    if (move != null && onFix != null) stateDescription = strings.tapToFix
                 },
-                enabled = move == null && onPick != null,
+                enabled = onClick != null,
                 shapes = ListItemDefaults.segmentedShapes(index, categories.size),
                 verticalAlignment = Alignment.CenterVertically,
                 colors = ListItemDefaults.segmentedColors(
-                    containerColor = colors.surfaceBright,
-                    disabledContainerColor = if (move == null) colors.surfaceBright else colors.surfaceContainerHighest,
+                    containerColor = container,
+                    trailingContentColor = trailing,
+                    disabledContainerColor = container,
                     disabledContentColor = colors.onSurface,
-                    disabledTrailingContentColor = if (move == null) colors.onSurfaceVariant else colors.primary,
+                    disabledTrailingContentColor = trailing,
                 ),
                 leadingContent = { CategoryBadge(category, filled = move != null) },
                 trailingContent = {
@@ -198,7 +206,7 @@ private fun Section(
 }
 
 @Composable
-internal fun CategoryBadge(category: Category, filled: Boolean) {
+internal fun CategoryBadge(category: Category, filled: Boolean, size: Dp = 44.dp) {
     val symbol = when (category) {
         Category.ThreeOfAKind -> "3×"
         Category.FourOfAKind -> "4×"
@@ -208,7 +216,7 @@ internal fun CategoryBadge(category: Category, filled: Boolean) {
         Category.Yahtzee -> "5×"
         else -> "?"
     }
-    BoxBadge(category.face, symbol, filled)
+    BoxBadge(category.face, symbol, filled, size = size)
 }
 
 /** Short celebration, closed by a tap or after a moment. */

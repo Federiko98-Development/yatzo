@@ -27,7 +27,7 @@ func newFixture(t *testing.T, store Store, grace time.Duration) (fixture, *httpt
 	hub := NewHub(store)
 	hub.hostGrace = grace
 	r := gin.New()
-	hub.Register(r, "https://yatzo.example")
+	hub.Register(r, "https://yatzo.example", func(*http.Request) string { return "" })
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -94,7 +94,8 @@ func (d device) send(message string) {
 
 type message struct {
 	game.View
-	Error string `json:"-"`
+	Error    string `json:"-"`
+	Reaction int    `json:"reaction"`
 }
 
 // until reads messages until one satisfies want.
@@ -181,5 +182,39 @@ func TestAccess(t *testing.T) {
 	}
 	if last != 429 {
 		t.Errorf("guessing codes: got %d, want 429", last)
+	}
+}
+
+func TestRematchAndReactions(t *testing.T) {
+	store := NewMemoryStore()
+	f, _ := newFixture(t, store, time.Minute)
+	code := f.create("anna")
+	f.join(code, "bruno")
+	if status, out := f.call("POST", "/api/lobbies/"+code+"/rematch", "anna", ""); status != 409 {
+		t.Errorf("rematch before the end: %d %v", status, out)
+	}
+	l, _ := store.LoadLobby(f.ctx, code)
+	l.Phase = game.Revealed
+	_ = store.SaveLobby(f.ctx, l)
+
+	_, first := f.call("POST", "/api/lobbies/"+code+"/rematch", "bruno", "")
+	_, second := f.call("POST", "/api/lobbies/"+code+"/rematch", "anna", "")
+	if first["code"] == nil || first["code"] != second["code"] || first["code"] == code {
+		t.Fatalf("rematch: %v, %v", first, second)
+	}
+	next, err := store.LoadLobby(f.ctx, first["code"].(string))
+	if err != nil || len(next.Players) != 2 || next.Players[0].Name != "bruno" || next.Host != next.Players[0].Owner || !next.Options.Joker {
+		t.Errorf("rematch lobby: %+v, %v", next, err)
+	}
+	if status, _ := f.call("POST", "/api/lobbies/"+code+"/rematch", "carla", ""); status != 409 {
+		t.Errorf("a stranger joined the rematch: %d", status)
+	}
+
+	anna, bruno := f.dial(next.Code, "anna"), f.dial(next.Code, "bruno")
+	anna.send(`{"type":"react","reaction":99}`)
+	anna.send(`{"type":"react","reaction":2}`)
+	got := bruno.until("reaction", func(m message) bool { return m.Type == "reaction" })
+	if got.Reaction != 2 {
+		t.Errorf("reaction: %+v", got)
 	}
 }

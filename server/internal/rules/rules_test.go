@@ -125,3 +125,18 @@ func TestEveryStateHasAMove(t *testing.T) {
 		}
 	}
 }
+
+func TestReplace(t *testing.T) {
+	o := Options{YahtzeeBonus: true, Joker: true}
+	s := Sheet{{Category: Chance, Value: 20}, {Category: Yahtzee, Value: 50}, {Category: Sixes, Value: 30, ExtraYahtzee: 6}}
+	fixed, err := s.Replace(o, Chance, Move{Category: Chance, Value: 21})
+	if err != nil || fixed[0].Value != 21 || len(fixed) != 3 || s[0].Value != 20 {
+		t.Errorf("got %+v, %v; original %+v", fixed, err, s)
+	}
+	if _, err := s.Replace(o, Yahtzee, Move{Category: FullHouse, Value: 25}); err == nil {
+		t.Error("the extra Yahtzee needs the Yahtzee box")
+	}
+	if _, err := s.Replace(o, Chance, Move{Category: Sixes, Value: 24}); err == nil {
+		t.Error("the new box must be free")
+	}
+}

@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -15,12 +17,15 @@ android {
     }
 
     defaultConfig {
-        applicationId = "it.federicoraponi.yatzo"
+        applicationId = providers.gradleProperty("yatzo.applicationId").getOrElse("it.federicoraponi.yatzo")
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = providers.gradleProperty("yatzo.versionCode").getOrElse("1").toInt()
         versionName = providers.gradleProperty("yatzo.versionName").getOrElse("0.0.1-dev")
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
+        // Invite links and passkeys belong to the site the app is built for.
+        manifestPlaceholders["host"] = URI(baseUrl).host
+        resValue("string", "asset_statements", """[{\"include\": \"$baseUrl/.well-known/assetlinks.json\"}]""")
     }
 
     signingConfigs {
@@ -45,6 +50,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        resValues = true
         compose = true
     }
     compileOptions {
