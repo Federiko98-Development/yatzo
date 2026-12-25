@@ -33,8 +33,18 @@ const val UPPER_BONUS = 35
 const val YAHTZEE_VALUE = 50
 const val YAHTZEE_BONUS = 100
 
+/** The defaults are those of the games saved before a rule existed; new games start from [NewGame]. */
 @Serializable
-data class GameOptions(val yahtzeeBonus: Boolean = true, val joker: Boolean = true)
+data class GameOptions(
+    val yahtzeeBonus: Boolean = true,
+    val joker: Boolean = true,
+    /** The Yahtzee box takes a zero only when it is the last one left. */
+    val zeroYahtzeeLast: Boolean = false,
+) {
+    companion object {
+        val NewGame = GameOptions(zeroYahtzeeLast = true)
+    }
+}
 
 /**
  * A scored box. [extraYahtzee] is the die face (1-6) when the roll was a
@@ -64,12 +74,16 @@ data class Sheet(val options: GameOptions = GameOptions(), val moves: List<Move>
     fun allowed(category: Category, face: Int = 0): List<Int> = when {
         isUsed(category) -> emptyList()
         face != 0 -> allowedForYahtzee(category, face)
+        category == Category.Yahtzee && !canZeroYahtzee -> listOf(YAHTZEE_VALUE)
         !isUsed(Category.Yahtzee) -> baseValues(category)
         else -> baseValues(category).filter { value ->
             val implied = impliedFace(category, value)
             implied == 0 || value in allowedForYahtzee(category, implied)
         }
     }
+
+    /** False while the rules want the Yahtzee box kept for a real Yahtzee. */
+    val canZeroYahtzee get() = !options.zeroYahtzeeLast || moves.size >= Category.entries.size - 1
 
     /**
      * Faces of an extra Yahtzee worth declaring in this box. A zero counts only

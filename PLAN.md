@@ -11,7 +11,7 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 |---|---|
 | Modalità | Ospite (locale, solo i miei punti) e Lobby (codice + QR) |
 | Inserimento | Solo il punteggio; l'app accetta solo valori possibili per la casella |
-| Regole | Ufficiali; bonus Yahtzee e Joker disattivabili da chi crea la partita |
+| Regole | Ufficiali; bonus Yahtzee, Joker e "Yahtzee mai a zero" (lo zero solo se è l'ultima casella) disattivabili da chi crea la partita |
 | Anti-imbroglio | Ogni punteggio appare a tutti e si può contestare |
 | Segretezza | Classifica svelata solo alla fine. Vedi il tuo totale, nulla delle schede altrui |
 | Dispositivi | Un telefono può segnare per più giocatori; sono ammessi spettatori |
@@ -41,13 +41,13 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 
 - **Home:** "Partita veloce" (ospite), "Crea lobby", "Entra con codice". Se c'è una partita in corso, compare "Riprendi". Accesso a storico e profilo.
 - **Partita ospite:** una scheda con 13 caselle, totale e progresso verso il bonus. Salvataggio a ogni tocco, annulla libero, funziona senza rete.
-- **Crea lobby:** nome, avatar e colore; opzioni bonus Yahtzee e Joker.
+- **Crea lobby:** nome, avatar e colore; opzioni bonus Yahtzee, Joker e Yahtzee mai a zero.
 - **Sala d'attesa:** QR grande, codice, condivisione del link, elenco giocatori, "Aggiungi giocatore su questo telefono", ordine dei turni manuale o casuale.
 - **Entra:** inquadri il QR con la fotocamera del telefono e si apre l'app, oppure il web se non è installata. In alternativa scrivi il codice. Lo scanner interno c'è solo su Android.
 - **Partita:**
   - In alto: di chi è il turno e a che round si è.
   - Al centro: la tua scheda, sempre consultabile.
-  - In basso: ultima giocata, "Contesta".
+  - Per qualche secondo, in basso: toast con l'ultima giocata e "Contesta"; si toglie trascinandolo. Dopo, la giocata si riapre toccando il suo giocatore.
 - **Inserimento:** tocchi una casella e si apre un pannello con pulsanti grandi. Serie alta: sei valori possibili. Full, scale, Yahtzee: punteggio pieno o 0. Tris, Poker, Chance: griglia 5–30. Segnare 0 richiede conferma.
 - **Avviso di giocata:** a tutto schermo per circa 4 secondi, con nome, casella e punteggio. Si chiude con un tocco. Se tocca a te non copre l'inserimento, ma diventa un banner.
 - **Rivelazione:** dall'ultimo al primo posto, poi schede complete, statistiche della partita e "Rivincita".

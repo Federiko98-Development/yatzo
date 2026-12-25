@@ -125,6 +125,13 @@ internal fun ScoreEditor(sheet: Sheet, category: Category, onPlay: (Move) -> Uni
                 if (value == 0) confirmingZero = true else onPlay(Move(category, value))
             }
         }
+        if (category == Category.Yahtzee && !sheet.canZeroYahtzee) {
+            Text(
+                strings.zeroYahtzeeRefused,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 

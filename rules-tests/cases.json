@@ -7,6 +7,10 @@
     { "name": "small straight", "sheet": [], "category": "smallStraight", "expect": [0, 30] },
     { "name": "large straight", "sheet": [], "category": "largeStraight", "expect": [0, 40] },
     { "name": "yahtzee", "sheet": [], "category": "yahtzee", "expect": [0, 50] },
+    { "name": "zero yahtzee last: only 50 on an empty sheet", "options": { "zeroYahtzeeLast": true }, "sheet": [], "category": "yahtzee", "expect": [50] },
+    { "name": "zero yahtzee last: only 50 with two boxes left", "options": { "zeroYahtzeeLast": true }, "sheet": [["ones", 3], ["twos", 6], ["threes", 9], ["fours", 12], ["fives", 15], ["sixes", 18], ["threeOfAKind", 20], ["fourOfAKind", 22], ["fullHouse", 25], ["smallStraight", 30], ["largeStraight", 40]], "category": "yahtzee", "expect": [50] },
+    { "name": "zero yahtzee last: zero in the last box", "options": { "zeroYahtzeeLast": true }, "sheet": [["ones", 3], ["twos", 6], ["threes", 9], ["fours", 12], ["fives", 15], ["sixes", 18], ["threeOfAKind", 20], ["fourOfAKind", 22], ["fullHouse", 25], ["smallStraight", 30], ["largeStraight", 40], ["chance", 17]], "category": "yahtzee", "expect": [0, 50] },
+    { "name": "zero yahtzee last: other boxes still take a zero", "options": { "zeroYahtzeeLast": true }, "sheet": [], "category": "largeStraight", "expect": [0, 40] },
     { "name": "a used box is closed", "sheet": [["chance", 20]], "category": "chance", "expect": [] },
     { "name": "no extra yahtzee before the first", "sheet": [], "category": "fours", "face": 4, "expect": [] },
     { "name": "joker: the matching upper box comes first", "sheet": [["yahtzee", 50]], "category": "fours", "face": 4, "expect": [20] },
@@ -40,6 +44,7 @@
   "rejected": [
     { "name": "impossible sum", "moves": [["fours", 13]] },
     { "name": "box used twice", "moves": [["chance", 20], ["chance", 21]] },
+    { "name": "zero yahtzee before the last box", "options": { "zeroYahtzeeLast": true }, "moves": [["ones", 3], ["yahtzee", 0]] },
     { "name": "yahtzee worth 25", "moves": [["yahtzee", 25]] },
     { "name": "extra yahtzee without a first one", "moves": [["fours", 20, 4]] },
     { "name": "face out of range", "moves": [["yahtzee", 50], ["chance", 35, 7]] },

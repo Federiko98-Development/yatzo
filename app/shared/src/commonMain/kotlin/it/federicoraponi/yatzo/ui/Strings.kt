@@ -20,6 +20,9 @@ interface Strings {
     val yahtzeeBonusHint: String
     val jokerOption: String
     val jokerHint: String
+    val zeroYahtzeeOption: String
+    val zeroYahtzeeHint: String
+    val zeroYahtzeeRefused: String
     val start: String
     val replaceWarning: String
 
@@ -90,6 +93,9 @@ interface Strings {
     val lobbyFull: String
     fun inLobby(names: String): String
     fun lobby(code: String): String
+    val invite: String
+    val showQr: String
+    val hideQr: String
     val scanToJoin: String
     val shareLink: String
     fun players(count: Int): String
@@ -218,6 +224,9 @@ object ItalianStrings : Strings {
     override val yahtzeeBonusHint = "100 punti per ogni Yahtzee dopo il primo"
     override val jokerOption = "Joker"
     override val jokerHint = "Uno Yahtzee in più può valere come Full o scala"
+    override val zeroYahtzeeOption = "Yahtzee mai a zero"
+    override val zeroYahtzeeHint = "La casella Yahtzee si può azzerare solo se è l'ultima rimasta"
+    override val zeroYahtzeeRefused = "In questa partita puoi segnare 0 qui solo quando è l'ultima casella."
     override val start = "Inizia"
     override val replaceWarning = "La partita in corso verrà eliminata."
 
@@ -310,6 +319,9 @@ object ItalianStrings : Strings {
     override val lobbyFull = "La lobby è al completo: puoi solo guardare."
     override fun inLobby(names: String) = "Nella lobby: $names"
     override fun lobby(code: String) = "Lobby $code"
+    override val invite = "Invita con il codice o il QR"
+    override val showQr = "Mostra il QR"
+    override val hideQr = "Nascondi il QR"
     override val scanToJoin = "Inquadra per entrare"
     override val shareLink = "Condividi il link"
     override fun players(count: Int) = "Giocatori · $count"
@@ -482,6 +494,9 @@ object EnglishStrings : Strings {
     override val yahtzeeBonusHint = "100 points for each Yahtzee after the first"
     override val jokerOption = "Joker"
     override val jokerHint = "An extra Yahtzee can count as a full house or a straight"
+    override val zeroYahtzeeOption = "Never zero the Yahtzee"
+    override val zeroYahtzeeHint = "The Yahtzee box can take a zero only when it is the last one left"
+    override val zeroYahtzeeRefused = "In this game you can score 0 here only when it is the last box."
     override val start = "Start"
     override val replaceWarning = "The game in progress will be deleted."
 
@@ -574,6 +589,9 @@ object EnglishStrings : Strings {
     override val lobbyFull = "The lobby is full: you can only watch."
     override fun inLobby(names: String) = "In the lobby: $names"
     override fun lobby(code: String) = "Lobby $code"
+    override val invite = "Invite with the code or QR"
+    override val showQr = "Show the QR code"
+    override val hideQr = "Hide the QR code"
     override val scanToJoin = "Scan to join"
     override val shareLink = "Share the link"
     override fun players(count: Int) = "Players · $count"

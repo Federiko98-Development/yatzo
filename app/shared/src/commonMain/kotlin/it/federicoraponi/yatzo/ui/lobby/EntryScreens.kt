@@ -96,7 +96,7 @@ fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, onBack: () -> Unit
     val request = remember { Request() }
     var name by rememberSaveable { mutableStateOf(settings.value.name) }
     var avatar by rememberSaveable { mutableIntStateOf(settings.value.avatar) }
-    var options by remember { mutableStateOf(settings.value.lastOptions) }
+    var options by remember { mutableStateOf(settings.value.rules) }
 
     Page(strings.createLobby, onBack) {
         ProfileFields(strings.yourName, name, avatar, settings.value.golden, { name = it }, { avatar = it })
@@ -105,7 +105,7 @@ fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, onBack: () -> Unit
         Spacer(Modifier.height(16.dp))
         ErrorText(request.error)
         BigButton(strings.create, YatzoIcons.AddPerson, enabled = name.isNotBlank() && !request.running) {
-            settings.update { copy(name = name.trim(), avatar = avatar, lastOptions = options) }
+            settings.update { copy(name = name.trim(), avatar = avatar, rules = options) }
             scope.launch { request.run { onEntered(api.create(name, avatar, options)) } }
         }
     }

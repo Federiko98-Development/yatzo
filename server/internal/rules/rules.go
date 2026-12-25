@@ -42,6 +42,9 @@ var ErrNotAllowed = errors.New("this score is not allowed in this box")
 type Options struct {
 	YahtzeeBonus bool `json:"yahtzeeBonus"`
 	Joker        bool `json:"joker"`
+	// The Yahtzee box takes a zero only when it is the last one left. Games
+	// from before this rule do not have it.
+	ZeroYahtzeeLast bool `json:"zeroYahtzeeLast"`
 }
 
 // Move is a scored box. ExtraYahtzee is the die face (1-6) when the roll was a
@@ -83,6 +86,9 @@ func (s Sheet) Allowed(o Options, c Category, face int) []int {
 		return s.allowedForYahtzee(o, c, face)
 	}
 	values := baseValues(c)
+	if c == Yahtzee && o.ZeroYahtzeeLast && len(s) < len(upper)+len(lower)-1 {
+		return []int{yahtzeeValue}
+	}
 	if !s.used(Yahtzee) {
 		return values
 	}

@@ -13,7 +13,7 @@ A scorekeeper for Yahtzee nights, for Android and the web. You roll real dice on
 - **Quick game:** one sheet, just for you. It works offline.
 - **Lobbies:** 2 to 10 players join with a code or a QR code. Several people can share a phone, others can watch.
 - **Secret until the end:** you only see your own total. Everybody sees each move as it is made and can contest it, and the ranking is revealed when the game is over.
-- **Only possible scores:** with the official rules, including the upper bonus, extra Yahtzees and the Joker. The last two can be turned off.
+- **Only possible scores:** with the official rules, including the upper bonus, extra Yahtzees and the Joker. By default the Yahtzee box can take a zero only when it is the last one left. The last three can be turned off.
 - **Corrections:** wrong scores can be fixed, even old ones, and the others are told.
 - **Scoreboard:** a tablet, computer or TV shows whose turn it is and the last move.
 - **Rematch, history and statistics.**

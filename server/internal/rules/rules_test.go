@@ -106,7 +106,7 @@ func TestSharedCases(t *testing.T) {
 // Whatever a player does, a game must always reach the end.
 func TestEveryStateHasAMove(t *testing.T) {
 	all := slices.Concat(upper, lower)
-	for _, o := range []Options{{true, true}, {true, false}} {
+	for _, o := range []Options{{YahtzeeBonus: true, Joker: true}, {YahtzeeBonus: true}, {YahtzeeBonus: true, Joker: true, ZeroYahtzeeLast: true}} {
 		for face := 1; face <= 6; face++ {
 			for mask := range 1 << len(all) {
 				var s Sheet

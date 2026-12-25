@@ -26,7 +26,7 @@ data class Settings(
     /** The golden die of the home has been found. */
     val golden: Boolean = false,
     /** Rules chosen for the last game, proposed again for the next one. */
-    val lastOptions: GameOptions = GameOptions(),
+    val rules: GameOptions = GameOptions.NewGame,
 ) {
     val hasDice get() = golden || logoTaps >= DICE_TAPS
 }

@@ -1,6 +1,9 @@
 package it.federicoraponi.yatzo.ui.lobby
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -28,12 +32,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -70,7 +78,9 @@ internal fun WaitingRoom(
     val strings = LocalStrings.current
     var adding by remember { mutableStateOf(false) }
     Page(strings.lobby(view.code), onBack) {
-        InviteCard(view.code, qr) { platform.share(it) }
+        if (view.host) StartButtons(view, send) else WaitingForHost(view)
+        Spacer(Modifier.height(12.dp))
+        InviteCard(view.code, qr, open = view.host) { platform.share(it) }
 
         SectionTitle(strings.players(view.players.size))
         val sortable = view.host && view.players.size > 1
@@ -109,30 +119,7 @@ internal fun WaitingRoom(
         SectionTitle(strings.rules)
         OptionSwitches(view.options, enabled = view.host) { send(LobbyAction("options.set", options = it)) }
 
-        Spacer(Modifier.height(24.dp))
-        if (view.host) {
-            if (view.players.size > 1) {
-                BigButton(strings.shuffle, YatzoIcons.Shuffle, main = false) { send(LobbyAction("order.shuffle")) }
-                Spacer(Modifier.height(8.dp))
-            }
-            val ready = view.players.size > 1
-            BigButton(
-                if (ready) strings.startGame else strings.needPlayers,
-                YatzoIcons.Play.takeIf { ready },
-                enabled = ready,
-            ) {
-                send(LobbyAction("start"))
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth(),
-                Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                Alignment.CenterVertically,
-            ) {
-                LoadingIndicator()
-                Text(strings.waitingFor(view.hostPlayer?.name ?: strings.host))
-            }
-        }
+        Spacer(Modifier.height(16.dp))
         LeaveButton(onLeave, Modifier.align(Alignment.CenterHorizontally))
     }
 
@@ -164,35 +151,86 @@ internal fun rememberQr(api: LobbyApi, code: String): LobbyQr? {
     return qr
 }
 
+@Composable
+private fun StartButtons(view: LobbyView, send: (LobbyAction) -> Boolean) {
+    val strings = LocalStrings.current
+    val ready = view.players.size > 1
+    BigButton(
+        if (ready) strings.startGame else strings.needPlayers,
+        YatzoIcons.Play.takeIf { ready },
+        enabled = ready,
+    ) {
+        send(LobbyAction("start"))
+    }
+    if (ready) {
+        Spacer(Modifier.height(8.dp))
+        BigButton(strings.shuffle, YatzoIcons.Shuffle, main = false) { send(LobbyAction("order.shuffle")) }
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun InviteCard(code: String, qr: LobbyQr?, onShare: (String) -> Unit) {
+private fun WaitingForHost(view: LobbyView) {
+    val strings = LocalStrings.current
+    Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        Alignment.CenterVertically,
+    ) {
+        LoadingIndicator()
+        Text(strings.waitingFor(view.hostPlayer?.name ?: strings.host))
+    }
+}
+
+/** Code and link are always at hand; the QR code can be folded away. [open] is how it starts. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun InviteCard(code: String, qr: LobbyQr?, open: Boolean, onShare: (String) -> Unit) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    var expanded by rememberSaveable(code) { mutableStateOf(open) }
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, motion.defaultSpatialSpec())
+    fun share() {
+        qr?.let { onShare(it.link) }
+    }
     Card(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLargeIncreased,
         colors = CardDefaults.cardColors(colors.primaryContainer, colors.onPrimaryContainer),
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = if (expanded) strings.hideQr else strings.showQr, role = Role.Button) { expanded = !expanded }
+                .semantics { contentDescription = "${strings.invite}, ${code.toList().joinToString(" ")}" }
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(strings.scanToJoin, style = MaterialTheme.typography.titleMediumEmphasized)
-            // Always dark on white: many cameras do not read inverted codes.
-            Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(Color.White)) {
-                Box(Modifier.padding(20.dp).size(200.dp), contentAlignment = Alignment.Center) {
-                    if (qr == null) LoadingIndicator() else QrCode(qr.rows, strings.scanToJoin)
-                }
+            Column(Modifier.weight(1f).clearAndSetSemantics {}) {
+                Text(strings.invite, style = MaterialTheme.typography.labelLarge)
+                Text(code, letterSpacing = 0.15.em, style = MaterialTheme.typography.headlineMediumEmphasized)
             }
-            Text(
-                code,
-                Modifier.semantics { contentDescription = code.toList().joinToString(" ") },
-                letterSpacing = 0.15.em,
-                style = MaterialTheme.typography.displaySmallEmphasized,
-            )
-            BigButton(strings.shareLink, YatzoIcons.Share, enabled = qr != null) { qr?.let { onShare(it.link) } }
+            if (!expanded) {
+                FilledIconButton(::share, enabled = qr != null) { Icon(YatzoIcons.Share, strings.shareLink) }
+            }
+            Icon(YatzoIcons.Expand, null, Modifier.rotate(turn))
+        }
+        AnimatedVisibility(expanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Always dark on white: many cameras do not read inverted codes.
+                Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(Color.White)) {
+                    Box(Modifier.padding(20.dp).size(200.dp), contentAlignment = Alignment.Center) {
+                        if (qr == null) LoadingIndicator() else QrCode(qr.rows, strings.scanToJoin)
+                    }
+                }
+                BigButton(strings.shareLink, YatzoIcons.Share, enabled = qr != null, onClick = ::share)
+            }
         }
     }
 }

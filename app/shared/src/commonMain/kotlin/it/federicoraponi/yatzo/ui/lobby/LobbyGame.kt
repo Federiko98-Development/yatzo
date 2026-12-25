@@ -3,8 +3,8 @@ package it.federicoraponi.yatzo.ui.lobby
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -39,11 +41,15 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,20 +57,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.designsystem.Avatar
-import it.federicoraponi.yatzo.designsystem.TurningShape
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.game.SettingsStore
+import it.federicoraponi.yatzo.lobby.LastMove
 import it.federicoraponi.yatzo.lobby.LobbyAction
 import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.Phase
@@ -75,7 +83,6 @@ import it.federicoraponi.yatzo.rules.Sheet
 import it.federicoraponi.yatzo.ui.BackButton
 import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.BoxPicker
-import it.federicoraponi.yatzo.ui.CategoryBadge
 import it.federicoraponi.yatzo.ui.Cheer
 import it.federicoraponi.yatzo.ui.CheerOverlay
 import it.federicoraponi.yatzo.ui.Confirm
@@ -92,11 +99,8 @@ import it.federicoraponi.yatzo.ui.cheerFor
 import it.federicoraponi.yatzo.ui.rememberDice
 import kotlinx.coroutines.delay
 
-/** How long the last move stays on screen, announcement included. */
-private const val LAST_MOVE_TIME = 12_000L
-
-/** Someone else's move, shown over the whole screen for a moment. */
-private data class Announcement(val name: String, val avatar: Int, val move: Move, val correction: Boolean)
+/** How long the toast with someone else's move stays, unless accessibility settings ask for more. */
+private const val TOAST_TIME = 5_000L
 
 @Composable
 internal fun LobbyGame(
@@ -118,39 +122,36 @@ internal fun LobbyGame(
     var editing by remember(view.turn) { mutableStateOf<Category?>(null) }
     var standingIn by remember(view.turn) { mutableStateOf(false) }
     var fixing by remember { mutableStateOf<Category?>(null) }
-    var showLast by remember { mutableStateOf(true) }
-    var reopened by remember { mutableIntStateOf(0) }
+    var toast by remember { mutableStateOf(false) }
+    // A newer move closes it, so that nobody contests the wrong one.
+    var reviewing by remember(view.last?.version) { mutableStateOf(false) }
     var correcting by remember(view.last?.version) { mutableStateOf(false) }
     val dice = rememberDice(view.turn)
     var rolling by rememberSaveable { mutableStateOf(false) }
     var managing by remember { mutableStateOf(false) }
     var cheer by remember { mutableStateOf<Cheer?>(null) }
-    var announcement by remember { mutableStateOf<Announcement?>(null) }
     // With more players on this phone, the sheet that its owner chose to open.
     var openSheet by remember(view.turn) { mutableStateOf(mine.singleOrNull()?.id) }
 
-    // Tell apart what is new from what was already there when the screen opened.
+    // Only what is new gets a toast, not what was already there when the screen opened.
     var seenVersion by remember { mutableIntStateOf(view.last?.version ?: 0) }
     var seenTurn by remember { mutableIntStateOf(view.turn) }
+    var correction by remember { mutableStateOf(false) }
+    val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(view.last?.version) {
+        toast = false
         val last = view.last ?: return@LaunchedEffect
         if (last.version <= seenVersion) return@LaunchedEffect
-        val correction = view.turn == seenTurn || last.before != null
         seenVersion = last.version
+        correction = view.turn == seenTurn || last.before != null // a correction does not pass the turn
         seenTurn = view.turn
-        val scorer = view.player(last.player) ?: return@LaunchedEffect
-        // On my turn the card at the top is enough: do not cover the sheet.
-        if (!last.canCorrect && (!myTurn || correction)) {
-            announcement = Announcement(scorer.name, scorer.avatar, last.move, correction)
-            scroll.animateScrollTo(0)
-        }
-    }
-    // The last move goes away by itself: a badge on its player brings it back.
-    LaunchedEffect(view.last?.version, view.contest != null, correcting, reopened) {
-        showLast = true
-        if (view.contest != null || correcting) return@LaunchedEffect
-        delay(LAST_MOVE_TIME)
-        showLast = false
+        if (last.canCorrect) return@LaunchedEffect // it was made here
+        toast = true
+        delay(
+            accessibility?.calculateRecommendedTimeoutMillis(TOAST_TIME, containsText = true, containsControls = true)
+                ?: TOAST_TIME,
+        )
+        toast = false
     }
     // The game stops for a contest: show why, wherever the sheet was.
     LaunchedEffect(view.contest != null) {
@@ -199,14 +200,14 @@ internal fun LobbyGame(
                         RollDiceButton { rolling = true }
                     }
                 }
-                PlayerStrip(view, badge = !showLast, onBadge = { reopened++ }) { managing = true }
+                PlayerStrip(view, onReview = { reviewing = true }) { managing = true }
                 if (view.phase == Phase.Playing) {
                     TurnCard(view, connected, { standingIn = true }) { send(LobbyAction("skip", turn = view.turn)) }
                 } else {
                     FinishedCard(view, connected) { send(LobbyAction("reveal")) }
                 }
-                AnimatedVisibility(showLast && view.last != null) {
-                    LastMoveCard(view, connected, send) { correcting = true }
+                AnimatedVisibility(view.contest != null) {
+                    ContestCard(view, connected, send) { correcting = true }
                 }
 
                 val shown = mine.find { it.id == openSheet }
@@ -231,7 +232,10 @@ internal fun LobbyGame(
             }
         }
         if (rolling) SecretDice(dice, settings, show = false) { rolling = false }
-        AnnouncementOverlay(announcement) { announcement = null }
+        MoveToast(
+            view, toast && view.contest == null, correction, connected, send,
+            Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp),
+        ) { toast = false }
         CheerOverlay(cheer) { cheer = null }
     }
 
@@ -246,6 +250,12 @@ internal fun LobbyGame(
             BoxPicker(strings.standInHint(current.name), blindSheet(view.options, used), Category.entries - used.toSet(), null) { move ->
                 if (send(LobbyAction("move", turn = view.turn, move = move))) standingIn = false
             }
+        }
+    }
+    if (reviewing && view.contest == null) {
+        ReviewSheet(view, connected, send, { reviewing = false }) {
+            reviewing = false
+            correcting = true
         }
     }
     val last = view.last
@@ -279,9 +289,12 @@ internal fun LobbyGame(
     if (managing) ManageSheet(view, send, { managing = false }, onLeave)
 }
 
-/** Everyone in turn order: the current player stands out, who is away is dimmed. */
+/**
+ * Everyone in turn order: the current player stands out, who is away is dimmed.
+ * Who made the last move has a badge, and a tap there opens it.
+ */
 @Composable
-private fun PlayerStrip(view: LobbyView, badge: Boolean, onBadge: () -> Unit, onClick: () -> Unit) {
+private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Unit) {
     val strings = LocalStrings.current
     Row(
         Modifier
@@ -293,28 +306,24 @@ private fun PlayerStrip(view: LobbyView, badge: Boolean, onBadge: () -> Unit, on
     ) {
         for (player in view.players.filterNot { it.removed }) {
             val active = player.id == view.current
+            val last = view.last?.takeIf { it.player == player.id }
+            val review = if (last == null) Modifier else {
+                Modifier
+                    .clickable(onClickLabel = strings.showMove, role = Role.Button, onClick = onReview)
+                    .semantics { contentDescription = "${player.name}, ${strings.name(last.move.category)}, ${last.move.value}" }
+            }
             Column(
                 Modifier
-                    .background(
-                        if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                        MaterialTheme.shapes.large,
-                    )
+                    .clip(MaterialTheme.shapes.large)
+                    .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .then(review)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
                     .widthIn(min = 52.dp, max = 88.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val last = view.last?.takeIf { badge && it.player == player.id }
-                // No ripple: its bounds would cut the badge, and the card shows up anyway.
-                val reopen = if (last == null) Modifier else Modifier.clickable(
-                    interactionSource = null,
-                    indication = null,
-                    onClickLabel = strings.showMove,
-                    role = Role.Button,
-                    onClick = onBadge,
-                )
                 BadgedBox(
                     { if (last != null) MoveBadge(last.move) },
-                    reopen.padding(horizontal = 6.dp, vertical = 2.dp),
+                    Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 ) { Avatar(player.avatar, player.name, dimmed = !player.online) }
                 Text(player.name, maxLines = 1, style = MaterialTheme.typography.labelMedium)
             }
@@ -322,18 +331,16 @@ private fun PlayerStrip(view: LobbyView, badge: Boolean, onBadge: () -> Unit, on
     }
 }
 
-/** Value of the last move, on the avatar of who made it. */
+/** Value of the last move, on the avatar of who made it, which also says it aloud. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MoveBadge(move: Move) {
-    val strings = LocalStrings.current
-    Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-        Text(
-            "${move.value}",
-            Modifier.padding(horizontal = 2.dp).semantics {
-                contentDescription = "${strings.name(move.category)}, ${move.value}"
-            },
-            style = MaterialTheme.typography.labelLargeEmphasized,
-        )
+    Badge(
+        Modifier.clearAndSetSemantics {},
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) {
+        Text("${move.value}", Modifier.padding(horizontal = 2.dp), style = MaterialTheme.typography.labelLargeEmphasized)
     }
 }
 
@@ -399,49 +406,123 @@ private fun FinishedCard(view: LobbyView, connected: Boolean, onReveal: () -> Un
     }
 }
 
-/** The last move stays here, open to contests and corrections, until the next one. */
+/** Someone else's move, for a moment, over the bottom of the screen. A swipe takes it away. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LastMoveCard(view: LobbyView, connected: Boolean, send: (LobbyAction) -> Boolean, onCorrect: () -> Unit) {
+private fun MoveToast(
+    view: LobbyView,
+    shown: Boolean,
+    correction: Boolean,
+    connected: Boolean,
+    send: (LobbyAction) -> Boolean,
+    modifier: Modifier,
+    onDismiss: () -> Unit,
+) {
     val strings = LocalStrings.current
+    val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
-    val last = view.last ?: return
-    val player = view.player(last.player) ?: return
-    val contest = view.contest
-    StatusCard(
-        if (contest != null) colors.errorContainer else colors.surfaceBright,
-        if (contest != null) colors.onErrorContainer else colors.onSurface,
+    AnimatedVisibility(
+        shown,
+        modifier.widthIn(max = ContentWidth),
+        enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.fastEffectsSpec()),
+        exit = slideOutVertically(motion.fastSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec()),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(player.avatar, player.name)
-            Column(Modifier.weight(1f)) {
-                val before = last.before
-                Text(
-                    if (before == null) strings.scored(player.name) else strings.corrected(player.name),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(strings.name(last.move.category), style = MaterialTheme.typography.titleMediumEmphasized)
-                if (last.move.extraYahtzee != 0) Text(strings.extraBonus, style = MaterialTheme.typography.labelLarge)
-                if (before != null) {
-                    Text(strings.wasBefore(strings.name(before.category), before.value), style = MaterialTheme.typography.bodyMedium)
+        val last = view.last ?: return@AnimatedVisibility
+        val player = view.player(last.player) ?: return@AnimatedVisibility
+        key(last.version) {
+            SwipeToDismissBox(rememberSwipeToDismissBoxState(), backgroundContent = {}, onDismiss = { onDismiss() }) {
+                Surface(
+                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = colors.inverseSurface,
+                    shadowElevation = 6.dp,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Avatar(player.avatar, player.name)
+                        MoveText(player.name, last, Modifier.weight(1f), correction)
+                        Text("${last.move.value}", style = MaterialTheme.typography.headlineMediumEmphasized)
+                        if (last.canContest) {
+                            TextButton(
+                                { send(LobbyAction("contest", version = last.version)) },
+                                enabled = connected,
+                                colors = ButtonDefaults.textButtonColors(contentColor = colors.inversePrimary),
+                            ) { Text(strings.contest) }
+                        }
+                    }
                 }
             }
-            Text("${last.move.value}", style = MaterialTheme.typography.displaySmallEmphasized)
         }
-        if (contest != null) {
-            Text(strings.contestedBy(contest.by), style = MaterialTheme.typography.titleMediumEmphasized)
-            Text(strings.contestPause)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MoveText(name: String, last: LastMove, modifier: Modifier, correction: Boolean = last.before != null) {
+    val strings = LocalStrings.current
+    val before = last.before
+    Column(modifier) {
+        Text(if (correction) strings.corrected(name) else strings.scored(name), style = MaterialTheme.typography.bodyMedium)
+        Text(strings.name(last.move.category), style = MaterialTheme.typography.titleMediumEmphasized)
+        if (last.move.extraYahtzee != 0) Text(strings.extraBonus, style = MaterialTheme.typography.labelLarge)
+        if (before != null) {
+            Text(strings.wasBefore(strings.name(before.category), before.value), style = MaterialTheme.typography.bodyMedium)
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MoveRow(view: LobbyView, last: LastMove) {
+    val player = view.player(last.player) ?: return
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(player.avatar, player.name)
+        MoveText(player.name, last, Modifier.weight(1f))
+        Text("${last.move.value}", style = MaterialTheme.typography.displaySmallEmphasized)
+    }
+}
+
+/** The last move, opened from its player: to contest it, or to correct it when it is one's own. */
+@Composable
+private fun ReviewSheet(
+    view: LobbyView,
+    connected: Boolean,
+    send: (LobbyAction) -> Boolean,
+    onDismiss: () -> Unit,
+    onCorrect: () -> Unit,
+) {
+    val strings = LocalStrings.current
+    val last = view.last ?: return
+    FullSheet(onDismiss) {
+        MoveRow(view, last)
+        if (last.canCorrect) BigButton(strings.correct, enabled = connected, onClick = onCorrect)
+        if (last.canContest) {
+            BigButton(strings.contest, enabled = connected) {
+                if (send(LobbyAction("contest", version = last.version))) onDismiss()
+            }
+        }
+    }
+}
+
+/** The game is paused until the contested move is confirmed or corrected. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ContestCard(view: LobbyView, connected: Boolean, send: (LobbyAction) -> Boolean, onCorrect: () -> Unit) {
+    val strings = LocalStrings.current
+    val last = view.last ?: return
+    val contest = view.contest ?: return
+    StatusCard(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) {
+        MoveRow(view, last)
+        Text(strings.contestedBy(contest.by), style = MaterialTheme.typography.titleMediumEmphasized)
+        Text(strings.contestPause)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (contest?.canAnswer == true) {
+            if (contest.canAnswer) {
                 Button({ send(LobbyAction("contest.confirm")) }, enabled = connected) { Text(strings.confirmMove) }
             }
             if (last.canCorrect) FilledTonalButton(onCorrect, enabled = connected) { Text(strings.correct) }
-            if (last.canContest) {
-                FilledTonalButton({ send(LobbyAction("contest", version = last.version)) }, enabled = connected) {
-                    Text(strings.contest)
-                }
-            }
         }
     }
 }
@@ -494,64 +575,6 @@ private fun ManageSheet(view: LobbyView, send: (LobbyAction) -> Boolean, onDismi
         val name = view.player(id)?.name ?: return@let
         Confirm(strings.removeQuestion(name), strings.remove(name), { removing = null }) {
             send(LobbyAction("player.remove", player = id))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun AnnouncementOverlay(announcement: Announcement?, onDone: () -> Unit) {
-    val strings = LocalStrings.current
-    val motion = MaterialTheme.motionScheme
-    val colors = MaterialTheme.colorScheme
-    var shown by remember { mutableStateOf(announcement) }
-    LaunchedEffect(announcement) {
-        if (announcement == null) return@LaunchedEffect
-        shown = announcement
-        delay(4_000)
-        onDone()
-    }
-    AnimatedVisibility(
-        announcement != null,
-        enter = scaleIn(motion.slowSpatialSpec(), initialScale = 0.8f) + fadeIn(motion.fastEffectsSpec()),
-        exit = scaleOut(motion.defaultSpatialSpec(), targetScale = 0.9f) + fadeOut(motion.fastEffectsSpec()),
-    ) {
-        val item = announcement ?: shown ?: return@AnimatedVisibility
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(colors.primaryContainer)
-                .clickable(onClick = onDone)
-                .padding(24.dp)
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Avatar(item.avatar, item.name, size = 88.dp)
-            Text(
-                if (item.correction) strings.corrected(item.name) else strings.scored(item.name),
-                color = colors.onPrimaryContainer,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            TurningShape(240.dp, colors.primary) {
-                Text(
-                    "${item.move.value}",
-                    color = colors.onPrimary,
-                    style = MaterialTheme.typography.displayLargeEmphasized,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CategoryBadge(item.move.category, filled = true)
-                Text(
-                    strings.name(item.move.category),
-                    color = colors.onPrimaryContainer,
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                )
-            }
-            if (item.move.extraYahtzee != 0) {
-                Text(strings.extraBonus, color = colors.onPrimaryContainer, style = MaterialTheme.typography.titleLarge)
-            }
         }
     }
 }

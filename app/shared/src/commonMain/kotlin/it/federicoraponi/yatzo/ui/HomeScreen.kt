@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -25,13 +24,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -186,7 +183,7 @@ private fun WideTile(text: String, icon: ImageVector, colors: ButtonColors, onCl
 }
 
 /** Rules of the next game, then start. Used by the home and by a running game. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NewGameSheet(
     games: GuestGames,
@@ -195,35 +192,26 @@ fun NewGameSheet(
     onStarted: () -> Unit,
 ) {
     val strings = LocalStrings.current
-    var options by remember { mutableStateOf(settings.value.lastOptions) }
+    var options by remember { mutableStateOf(settings.value.rules) }
     val replaces = games.current?.let { it.moves.isNotEmpty() && !it.score.complete } == true
 
-    ModalBottomSheet(onDismiss) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        ) {
-            Text(
-                strings.newGame,
-                Modifier.padding(start = 8.dp, bottom = 16.dp),
-                style = MaterialTheme.typography.headlineSmallEmphasized,
-            )
+    FullSheet(onDismiss) {
+        Text(strings.newGame, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.headlineSmallEmphasized)
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             OptionSwitches(options) { options = it }
-            if (replaces) {
-                Text(
-                    strings.replaceWarning,
-                    Modifier.padding(start = 8.dp, top = 16.dp),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Spacer(Modifier.heightIn(min = 16.dp))
-            BigButton(strings.start, YatzoIcons.Play) {
-                settings.update { copy(lastOptions = options) }
-                games.start(options)
-                onStarted()
-            }
-            Spacer(Modifier.heightIn(min = 16.dp))
+        }
+        if (replaces) {
+            Text(
+                strings.replaceWarning,
+                Modifier.padding(start = 8.dp),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        BigButton(strings.start, YatzoIcons.Play) {
+            settings.update { copy(rules = options) }
+            games.start(options)
+            onStarted()
         }
     }
 }

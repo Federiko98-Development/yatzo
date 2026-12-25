@@ -161,11 +161,14 @@ fun SwitchItem(
 @Composable
 fun OptionSwitches(options: GameOptions, enabled: Boolean = true, onChange: (GameOptions) -> Unit) {
     val strings = LocalStrings.current
-    SwitchItem(strings.yahtzeeBonusOption, strings.yahtzeeBonusHint, options.yahtzeeBonus, 0, 2, enabled) {
+    SwitchItem(strings.yahtzeeBonusOption, strings.yahtzeeBonusHint, options.yahtzeeBonus, 0, 3, enabled) {
         onChange(options.copy(yahtzeeBonus = it))
     }
-    SwitchItem(strings.jokerOption, strings.jokerHint, options.joker, 1, 2, enabled) {
+    SwitchItem(strings.jokerOption, strings.jokerHint, options.joker, 1, 3, enabled) {
         onChange(options.copy(joker = it))
+    }
+    SwitchItem(strings.zeroYahtzeeOption, strings.zeroYahtzeeHint, options.zeroYahtzeeLast, 2, 3, enabled) {
+        onChange(options.copy(zeroYahtzeeLast = it))
     }
 }
 
