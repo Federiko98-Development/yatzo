@@ -1,8 +1,8 @@
-# Production stack for Portainer. The pipeline replaces 440744e1ad6778fe4f7980d02183ddc3aede9ae0 and
+# Production stack for Portainer. The pipeline replaces ghcr.io/federiko98-development/yatzo:fe8e548f9e48af89553a206a6d5bc05183956677 and
 # publishes this file on the "deploy" branch, which Portainer follows.
 services:
   app:
-    image: ghcr.io/federiko98-development/yatzo:440744e1ad6778fe4f7980d02183ddc3aede9ae0
+    image: ghcr.io/federiko98-development/yatzo:fe8e548f9e48af89553a206a6d5bc05183956677
     restart: unless-stopped
     ports:
       - "${YATZO_PORT:-8020}:8080"
@@ -10,7 +10,13 @@ services:
       YATZO_PUBLIC_URL: ${YATZO_PUBLIC_URL:-https://yatzo.federicoraponi.it}
       YATZO_DATABASE_URL: "host=db user=yatzo password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD} dbname=yatzo sslmode=disable"
       YATZO_ANDROID_CERT_SHA256: ${YATZO_ANDROID_CERT_SHA256:-}
-      YATZO_SPIKE: ${YATZO_SPIKE:-true} # phase 0 only
+      # Mail server for the sign-in codes: without it nobody can create an account.
+      YATZO_SMTP_HOST: ${YATZO_SMTP_HOST:-}
+      YATZO_SMTP_PORT: ${YATZO_SMTP_PORT:-587}
+      YATZO_SMTP_USER: ${YATZO_SMTP_USER:-}
+      YATZO_SMTP_PASSWORD: ${YATZO_SMTP_PASSWORD:-}
+      YATZO_SMTP_FROM: ${YATZO_SMTP_FROM:-}
+      YATZO_SMTP_SECURITY: ${YATZO_SMTP_SECURITY:-}
     depends_on:
       db:
         condition: service_healthy
@@ -47,7 +53,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       PGDATABASE: yatzo
       RCLONE_REMOTE: ${RCLONE_REMOTE:-r2:backup-server/yatzo}
-      TZ: Europe/Rome
+      TZ: ${TZ:-Europe/Rome}
     entrypoint: ["/bin/sh", "-c"]
     # Runs at start and every night at 03:00: dump, local copy, copy on Cloudflare R2.
     # One file per day of the month (yatzo-01 … yatzo-31): each one replaces last
