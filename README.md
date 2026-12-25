@@ -3,7 +3,7 @@
 Segnapunti per Yahtzee su Android e web: i dadi si tirano sul tavolo, l'app tiene i punti.
 Il progetto completo è descritto in [PLAN.md](PLAN.md).
 
-**Stato:** fase 0, prove tecniche. Il gioco non è ancora disponibile.
+**Stato:** fase 0, prove tecniche su <https://yatzo.federicoraponi.it>. Il gioco non è ancora disponibile.
 
 ## Struttura
 

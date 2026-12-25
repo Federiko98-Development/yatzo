@@ -250,6 +250,6 @@ Più avanti:
 
 Prima della fase 0:
 1. **iPhone** disponibile per le prove?
-2. **Host in NPM** e stack in Portainer, al primo deploy.
+2. ~~Host in NPM e stack in Portainer~~: fatto il 25 dicembre 2026.
 
 Prima della fase 3: credenziali SMTP, da inserire direttamente in Portainer e non in chat.
