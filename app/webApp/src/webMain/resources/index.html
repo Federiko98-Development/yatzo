@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <!-- Bundles use relative URLs: keep them working on /j/CODE links. -->
+    <base href="/">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <title>Yatzo</title>
+    <meta name="description" content="Segnapunti per Yahtzee, da soli o in lobby.">
+    <meta name="theme-color" content="#FFFBFF" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <style>
+        :root { color-scheme: light dark; }
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #FFFBFF; }
+        #app { position: fixed; inset: 0; }
+        #splash { position: fixed; inset: 0; display: grid; place-items: center; }
+        #splash img { width: 96px; animation: roll 1.4s ease-in-out infinite; }
+        @keyframes roll { 50% { transform: rotate(180deg) scale(.86); } }
+        @media (prefers-color-scheme: dark) { html, body { background: #141218; } }
+        @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }
+    </style>
+</head>
+<body>
+    <div id="splash" role="status" aria-label="Caricamento"><img src="/icon.svg" alt=""></div>
+    <div id="app"></div>
+    <script src="/passkeys.js"></script>
+    <script src="/splash.js"></script>
+    <script src="/webApp.js"></script>
+</body>
+</html>

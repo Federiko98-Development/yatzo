@@ -1,0 +1,20 @@
+# Build
+build/
+.gradle/
+.kotlin/
+/app/kotlin-js-store/node_modules/
+/server/bin/
+/server/web/
+
+# Local configuration and secrets
+local.properties
+.env
+*.jks
+*.keystore
+*.p12
+
+# Tools
+.idea/
+.vscode/
+.DS_Store
+*.log

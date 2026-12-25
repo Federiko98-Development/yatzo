@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Look for committed secrets
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --no-banner
+
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: server }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: app }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yatzo-debug-apk
+          path: app/androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          retention-days: 14
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: app }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :webApp:composeCompatibilityBrowserDistribution
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: app/webApp/build/dist/composeWebCompatibility/productionExecutable
+          retention-days: 3
+
+  image:
+    needs: [secrets, server, android, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: app/webApp/build/dist/composeWebCompatibility/productionExecutable
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: ghcr.io/federiko98-development/yatzo:${{ github.sha }}
+          build-args: VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: deploy
+    env:
+      WEBHOOK: ${{ secrets.PORTAINER_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish the compose file on the deploy branch
+        run: |
+          sed "s/__VERSION__/$GITHUB_SHA/" deploy/compose.yaml > "$RUNNER_TEMP/compose.yaml"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin deploy; then
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan deploy
+          fi
+          cp "$RUNNER_TEMP/compose.yaml" compose.yaml
+          git add compose.yaml
+          git diff --cached --quiet || git commit -m "Deploy $GITHUB_SHA"
+          git push origin HEAD:refs/heads/deploy
+      - name: Ask Portainer to update
+        if: env.WEBHOOK != ''
+        run: curl --fail --silent --show-error --retry 3 --max-time 60 -X POST "$WEBHOOK"
+      - name: Wait for the new version to answer
+        if: env.WEBHOOK != ''
+        run: |
+          for _ in $(seq 40); do
+            if curl -fs --max-time 5 https://yatzo.federicoraponi.it/healthz | grep -q "$GITHUB_SHA"; then
+              echo "Online: $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "::error::The new version is not answering"
+          exit 1
+      - name: Webhook not configured
+        if: env.WEBHOOK == ''
+        run: echo "::warning::PORTAINER_WEBHOOK_URL is not set, Portainer was not notified"

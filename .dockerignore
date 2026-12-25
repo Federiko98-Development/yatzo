@@ -1,0 +1,4 @@
+*
+!server
+!app/webApp/build/dist/composeWebCompatibility/productionExecutable
+**/*.map

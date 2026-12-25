@@ -1,0 +1,75 @@
+# Production stack for Portainer. The pipeline replaces __VERSION__ and
+# publishes this file on the "deploy" branch, which Portainer follows.
+services:
+  app:
+    image: ghcr.io/federiko98-development/yatzo:__VERSION__
+    restart: unless-stopped
+    ports:
+      - "${YATZO_PORT:-8020}:8080"
+    environment:
+      YATZO_PUBLIC_URL: ${YATZO_PUBLIC_URL:-https://yatzo.federicoraponi.it}
+      YATZO_DATABASE_URL: "host=db user=yatzo password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD} dbname=yatzo sslmode=disable"
+      YATZO_ANDROID_CERT_SHA256: ${YATZO_ANDROID_CERT_SHA256:-}
+      YATZO_SPIKE: ${YATZO_SPIKE:-true} # phase 0 only
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: yatzo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: yatzo
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yatzo -d yatzo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: yatzo
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGDATABASE: yatzo
+    entrypoint: ["/bin/sh", "-c"]
+    # One dump per day of the month (yatzo-01 … yatzo-31): each one replaces last
+    # month's, and only once the new dump is complete.
+    command:
+      - |
+        while true; do
+          file="/backups/yatzo-$$(date +%d).dump"
+          if pg_dump -Fc -f "$$file.part" && mv "$$file.part" "$$file"; then
+            echo "saved $$file"
+            sleep 86400
+          else
+            echo "backup failed, retrying in 5 minutes" >&2
+            sleep 300
+          fi
+        done
+    volumes:
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 1s
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+volumes:
+  db:
+  backups:

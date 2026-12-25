@@ -1,0 +1,9 @@
+{
+  "name": "Yatzo",
+  "short_name": "Yatzo",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFBFF",
+  "theme_color": "#6750A4",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
