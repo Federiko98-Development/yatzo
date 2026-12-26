@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -36,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,7 +50,10 @@ import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.BackHandler
 import it.federicoraponi.yatzo.designsystem.Confetti
 import it.federicoraponi.yatzo.designsystem.DicePips
+import it.federicoraponi.yatzo.designsystem.GoldInk
+import it.federicoraponi.yatzo.designsystem.Palette
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
+import it.federicoraponi.yatzo.designsystem.goldPlate
 import it.federicoraponi.yatzo.game.SettingsStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -126,15 +133,19 @@ fun RollDiceButton(onClick: () -> Unit) {
     }
 }
 
-/** Five dice to roll. The user still writes the score. [show] opens with a sure Yahtzee and has no end of turn. */
+/**
+ * Five dice to roll. In a game the user still writes the score. From the [home] turns never end
+ * and a Yahtzee wins the gold theme, except the [sure] one that opens them the first time.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SecretDice(table: DiceTable, settings: SettingsStore, show: Boolean, onClose: () -> Unit) {
+fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false, sure: Boolean = false, onClose: () -> Unit) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var burst by remember { mutableIntStateOf(0) }
+    var won by rememberSaveable { mutableStateOf(false) }
 
     suspend fun tumble(action: suspend () -> Unit) {
         action()
@@ -142,7 +153,15 @@ fun SecretDice(table: DiceTable, settings: SettingsStore, show: Boolean, onClose
         if (table.yahtzee) burst++
     }
 
-    LaunchedEffect(Unit) { if (show) tumble(table::showYahtzee) }
+    suspend fun roll() {
+        tumble(table::rollNext)
+        if (home && table.yahtzee && !settings.value.premium) {
+            settings.update { copy(premium = true) }
+            won = true
+        }
+    }
+
+    LaunchedEffect(Unit) { if (sure) tumble(table::showYahtzee) }
     BackHandler(onClose)
 
     Surface(Modifier.fillMaxSize(), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
@@ -172,21 +191,48 @@ fun SecretDice(table: DiceTable, settings: SettingsStore, show: Boolean, onClose
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                if (table.over && !show) {
+                if (table.over && !home) {
                     BigButton(strings.backToSheet, YatzoIcons.Check, enabled = !table.rolling, onClick = onClose)
                 } else {
                     BigButton(
                         if (table.over) strings.newTurn else strings.roll,
                         if (table.over) YatzoIcons.Restart else YatzoIcons.Die,
                         enabled = !table.rolling && (table.over || table.held.size < DICE),
-                    ) { scope.launch { tumble(table::rollNext) } }
+                    ) { scope.launch { roll() } }
                 }
+                if (won) GoldPrize(settings)
             }
             FilledTonalIconButton(onClose, Modifier.align(Alignment.TopEnd).padding(12.dp)) {
                 Icon(YatzoIcons.Close, strings.back)
             }
         }
         Confetti(burst)
+    }
+}
+
+/** Tells about the new theme, with a button to wear it at once. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun GoldPrize(settings: SettingsStore) {
+    val strings = LocalStrings.current
+    val shape = MaterialTheme.shapes.extraLarge
+    Column(
+        Modifier.fillMaxWidth().goldPlate(shape, Unit).padding(24.dp),
+        Arrangement.spacedBy(16.dp),
+        Alignment.CenterHorizontally,
+    ) {
+        Text(
+            strings.goldWon,
+            color = GoldInk,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleLargeEmphasized,
+        )
+        if (settings.value.activePalette != Palette.Gold) {
+            Button(
+                { settings.update { copy(palette = Palette.Gold) } },
+                colors = ButtonDefaults.buttonColors(GoldInk, Color.White),
+            ) { Text(strings.useGold) }
+        }
     }
 }
 

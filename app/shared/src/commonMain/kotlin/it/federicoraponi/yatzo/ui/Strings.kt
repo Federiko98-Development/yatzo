@@ -65,6 +65,11 @@ interface Strings {
     val logoComplaints: Map<Int, String>
     val goldenDie: String
     val goldenFound: String
+    val goldWon: String
+    val useGold: String
+    val scoreHidden: String
+    val showScore: String
+    val holdToPeek: String
     val roll: String
     val newTurn: String
     val rollDice: String
@@ -273,6 +278,7 @@ object ItalianStrings : Strings {
         Palette.Cherry -> "Ciliegia"
         Palette.Graphite -> "Grafite"
         Palette.Wallpaper -> "Sfondo"
+        Palette.Gold -> "Oro"
     }
 
     override val vibration = "Vibrazione"
@@ -291,6 +297,11 @@ object ItalianStrings : Strings {
     )
     override val goldenDie = "Dado d'oro"
     override val goldenFound = "Hai vinto. È oro, anche nelle lobby"
+    override val goldWon = "Hai sbloccato il tema Oro"
+    override val useGold = "Usa il tema Oro"
+    override val scoreHidden = "Punteggio nascosto"
+    override val showScore = "Mostra il punteggio"
+    override val holdToPeek = "Tieni premuto l'occhio per vedere"
     override val roll = "Tira"
     override val newTurn = "Nuovo turno"
     override val rollDice = "Tira i dadi"
@@ -543,6 +554,7 @@ object EnglishStrings : Strings {
         Palette.Cherry -> "Cherry"
         Palette.Graphite -> "Graphite"
         Palette.Wallpaper -> "Wallpaper"
+        Palette.Gold -> "Gold"
     }
 
     override val vibration = "Vibration"
@@ -561,6 +573,11 @@ object EnglishStrings : Strings {
     )
     override val goldenDie = "Golden die"
     override val goldenFound = "You win. It's gold, in lobbies too"
+    override val goldWon = "You have unlocked the Gold theme"
+    override val useGold = "Use the Gold theme"
+    override val scoreHidden = "Score hidden"
+    override val showScore = "Show the score"
+    override val holdToPeek = "Hold the eye to see it"
     override val roll = "Roll"
     override val newTurn = "New turn"
     override val rollDice = "Roll the dice"

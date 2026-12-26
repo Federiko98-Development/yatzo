@@ -1,5 +1,6 @@
 package it.federicoraponi.yatzo.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -59,7 +60,7 @@ fun BackButton(onClick: () -> Unit) {
 /** A page with a large title and a scrolling column. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Page(title: String, onBack: () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val background = MaterialTheme.colorScheme.surfaceContainer
     Scaffold(
@@ -75,7 +76,7 @@ fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() 
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding),
+            Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(padding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(

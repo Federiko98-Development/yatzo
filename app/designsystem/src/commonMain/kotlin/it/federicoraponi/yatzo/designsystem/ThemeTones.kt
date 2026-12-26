@@ -57,3 +57,15 @@ internal val GraphiteTones = Tones(
     ),
     variant = longArrayOf(0xFF45474A, 0xFF76777A, 0xFF909094, 0xFFC6C6C9, 0xFFE2E2E5),
 )
+
+/** The prize of the dice: almost black in the dark, ivory in the light. */
+internal val GoldTones = Tones(
+    primary = longArrayOf(0xFF402D00, 0xFF5C4200, 0xFF7A5900, 0xFFF8BD2A, 0xFFFFDEA3),
+    secondary = longArrayOf(0xFF3B2F15, 0xFF53452A, 0xFF6C5C3F, 0xFFD9C4A0, 0xFFF6E0BB),
+    tertiary = longArrayOf(0xFF561D25, 0xFF73333A, 0xFF904A51, 0xFFFFB2B9, 0xFFFFDADC),
+    neutral = longArrayOf(
+        0xFF040403, 0xFF0B0A07, 0xFF14120D, 0xFF191711, 0xFF232018, 0xFF322F26, 0xFF302C21, 0xFF3A362A,
+        0xFFDFD9CC, 0xFFE9E2D5, 0xFFEFE7DA, 0xFFF5EDDF, 0xFFF8F0E2, 0xFFFBF3E5, 0xFFFFF9EE,
+    ),
+    variant = longArrayOf(0xFF4D4639, 0xFF7F7667, 0xFF998F80, 0xFFD0C5B4, 0xFFEDE1CF),
+)

@@ -1,5 +1,6 @@
 package it.federicoraponi.yatzo.designsystem
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -13,20 +14,26 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 
-internal val GoldInk = Color(0xFF4A2E00)
+/** Writes on gold. */
+val GoldInk = Color(0xFF4A2E00)
 internal val GoldShine = Color(0xFFFFF8D6)
 
 /** Light and dark bands around the centre, like light on polished metal. */
@@ -82,6 +89,37 @@ internal fun GoldPlate(size: Dp, modifier: Modifier = Modifier, content: @Compos
         content()
     }
 }
+
+/** A sheet of gold in the background. A light crosses it at first and whenever [shine] changes. */
+@Composable
+fun Modifier.goldPlate(shape: Shape, shine: Any?): Modifier {
+    val light = remember { Animatable(0f) }
+    LaunchedEffect(shine) {
+        light.snapTo(0f)
+        light.animateTo(1f, tween(1_400, delayMillis = 150))
+    }
+    return clip(shape).drawBehind {
+        val corner = Offset(size.width, size.height)
+        drawRect(Brush.linearGradient(*plate, start = Offset.Zero, end = corner))
+        val x = (light.value * 1.8f - 0.5f) * size.width
+        drawRect(
+            Brush.linearGradient(
+                listOf(Color.Transparent, Color(0x99FFFFFF), Color.Transparent),
+                start = Offset(x, 0f),
+                end = Offset(x + size.width * 0.3f, size.width * 0.15f),
+            ),
+        )
+    }
+}
+
+/** Never too dark, to keep [GoldInk] easy to read. */
+private val plate = arrayOf(
+    0.00f to Color(0xFFF3C64E),
+    0.22f to Color(0xFFFFEDAE),
+    0.45f to Color(0xFFE2AC34),
+    0.68f to Color(0xFFFBDD85),
+    1.00f to Color(0xFFD9A02A),
+)
 
 /** A hole in the metal: dark inside, with the light caught by the lower edge. */
 internal fun DrawScope.engravedPip(center: Offset, radius: Float) {

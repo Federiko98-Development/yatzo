@@ -170,7 +170,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 
 | Tabella | Contenuto |
 |---|---|
-| `users` | email, nome, avatar, lingua, dadi e dado d'oro sbloccati |
+| `users` | email, nome, avatar, lingua, dadi, dado d'oro e tema Oro sbloccati |
 | `passkeys` | credenziale, chiave pubblica, contatore, nome |
 | `sessions` | hash del token, scadenza |
 | `lobbies` | una riga per lobby: codice, scadenza e stato completo in JSONB (giocatori, giocate, contestazioni) |
@@ -185,6 +185,8 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 
 - **Registrazione:** email → codice OTP per confermarla → la passkey viene creata subito.
 - **Accesso:** passkey. **Recupero:** codice via email, poi nuova passkey. Chi controlla la casella email controlla quindi l'account; a ogni recupero e nuova passkey parte un avviso via email.
+- **Punteggio nascosto:** durante la partita il totale si vede solo tenendo premuto l'occhio sulla scheda.
+- **Tema Oro:** trovati i dadi, compaiono anche nella home. Uno Yahtzee fatto lì (non quello che li apre la prima volta) sblocca il tema.
 - **Dadi segreti e dado d'oro:** la sorpresa della home sblocca i dadi da tirare nelle partite e poi un simbolo per le lobby, salvati sul dispositivo. Al login passano al profilo se erano già sbloccati; da loggati si salvano subito sul profilo e valgono su ogni dispositivo.
 - **OTP:** 6 cifre, valido 10 minuti, 5 tentativi, uso singolo, mai scritto nel database, invii limitati per email e IP. La risposta è identica se l'email esiste o no.
 - **Sessioni:** cookie `HttpOnly` sul web, archivio cifrato con Android Keystore sull'app.
@@ -215,6 +217,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 
 | Rischio | Contromisura |
 |---|---|
+| Safari 27.2 non disegna le app Compose (bug 329421 di WebKit) | Corretto in fase di build da `app/webApp/webpack/skiko-no-tail-call.cjs`; da togliere quando iOS 27.2 sarà sparito |
 | Kotlin/Wasm è in Beta; segnalazioni recenti di problemi su Safari iOS | Prova su iPhone reale in fase 0, prima di costruire la UI. Riserva: versione Kotlin/JS, stabile |
 | Tastiera su browser mobili (il bug principale, CMP-8158, risulta risolto dalla 1.9.0) | Punteggi solo a pulsanti. Riserva: campi HTML nativi per email, OTP e nome |
 | Primo caricamento web pesante: il solo motore grafico è 7,4 MB non compressi | Compressione, cache lunga, schermata di avvio immediata; misura in fase 0 |

@@ -46,7 +46,7 @@ func (s *Store) User(ctx context.Context, id string) (account.User, error) {
 }
 
 func (s *Store) SaveUser(ctx context.Context, u account.User) error {
-	return s.db.WithContext(ctx).Model(&u).Select("name", "avatar", "language", "dice", "golden").Updates(&u).Error
+	return s.db.WithContext(ctx).Model(&u).Select("name", "avatar", "language", "dice", "golden", "premium").Updates(&u).Error
 }
 
 func (s *Store) DeleteUser(ctx context.Context, id string) error {

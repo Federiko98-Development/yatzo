@@ -7,6 +7,8 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /** Colors taken from the wallpaper, or null where the system has none. */
@@ -16,8 +18,11 @@ internal expect fun systemColorScheme(dark: Boolean): ColorScheme?
 /** True when the device can take the app colors from the wallpaper. */
 expect val supportsDynamicColor: Boolean
 
-/** The colors to choose from. [Wallpaper] only where [supportsDynamicColor]. */
-enum class Palette { Mint, Ocean, Sunset, Plum, Cherry, Graphite, Wallpaper }
+/** The colors to choose from. [Wallpaper] only where [supportsDynamicColor], [Gold] only for who has won it. */
+enum class Palette { Mint, Ocean, Sunset, Plum, Cherry, Graphite, Wallpaper, Gold }
+
+/** True with [Palette.Gold], where the important cards are made of metal. */
+val LocalGoldTheme = staticCompositionLocalOf { false }
 
 @Composable
 fun paletteColors(palette: Palette, dark: Boolean): ColorScheme {
@@ -30,6 +35,7 @@ fun paletteColors(palette: Palette, dark: Boolean): ColorScheme {
         Palette.Cherry -> CherryTones.scheme(dark)
         Palette.Graphite -> GraphiteTones.scheme(dark)
         Palette.Wallpaper -> systemColorScheme(dark) ?: own
+        Palette.Gold -> GoldTones.scheme(dark)
     }
 }
 
@@ -40,8 +46,7 @@ fun YatzoTheme(dark: Boolean, palette: Palette, content: @Composable () -> Unit)
         colorScheme = paletteColors(palette, dark),
         motionScheme = MotionScheme.expressive(),
         typography = yatzoTypography(),
-        content = content,
-    )
+    ) { CompositionLocalProvider(LocalGoldTheme provides (palette == Palette.Gold), content = content) }
 }
 
 /**

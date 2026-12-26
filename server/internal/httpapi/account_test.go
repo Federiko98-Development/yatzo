@@ -134,8 +134,8 @@ func TestAccounts(t *testing.T) {
 		t.Errorf("games of the device must wait for the import: %v", list)
 	}
 	phone.call(400, "PATCH", "/api/me", `{"avatar":10}`)
-	phone.call(200, "PATCH", "/api/me", `{"name":" Anna ","avatar":10,"golden":true}`)
-	if me = phone.call(200, "PATCH", "/api/me", `{"golden":false}`); me["golden"] != true || me["dice"] != true || me["name"] != "Anna" {
+	phone.call(200, "PATCH", "/api/me", `{"name":" Anna ","avatar":10,"golden":true,"premium":true}`)
+	if me = phone.call(200, "PATCH", "/api/me", `{"golden":false}`); me["golden"] != true || me["premium"] != true || me["dice"] != true || me["name"] != "Anna" {
 		t.Errorf("the gold must stay: %v", me)
 	}
 

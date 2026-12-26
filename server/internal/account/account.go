@@ -29,6 +29,7 @@ type User struct {
 	Language  string
 	Dice      bool
 	Golden    bool
+	Premium   bool
 	CreatedAt time.Time
 }
 

@@ -1,8 +1,11 @@
 package it.federicoraponi.yatzo.ui.lobby
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -10,8 +13,6 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -26,14 +27,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +50,13 @@ import kotlinx.coroutines.launch
 
 /** Width of the area with the handle, where dragging starts at once. Elsewhere it takes a long press. */
 private val HandleArea = 52.dp
+
+/** The dragged row must go this far past a swap before the other row moves: no flicker on the border. */
+private val Slack = 6.dp
+
+/** Near the edges of the screen the page scrolls by itself. The upper one is under the title. */
+private val TopEdge = 120.dp
+private val BottomEdge = 72.dp
 
 /** Moves [id] to the place where its top edge falls, given the height of every row. */
 internal fun reorder(order: List<String>, id: String, top: Float, gap: Float, height: (String) -> Float): List<String> {
@@ -67,6 +79,7 @@ internal fun reorder(order: List<String>, id: String, top: Float, gap: Float, he
 internal fun PlayerOrder(
     ids: List<String>,
     enabled: Boolean,
+    scroll: ScrollState,
     vibration: Boolean,
     name: (String) -> String,
     onOrder: (List<String>) -> Boolean,
@@ -75,10 +88,14 @@ internal fun PlayerOrder(
     val strings = LocalStrings.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val gap = with(LocalDensity.current) { ListItemDefaults.SegmentedGap.toPx() }
-    val motion = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val density = LocalDensity.current
+    val gap = with(density) { ListItemDefaults.SegmentedGap.toPx() }
+    val slack = with(density) { Slack.toPx() }
+    val screen = LocalWindowInfo.current.containerSize.height
+    // Without bounces: rows pass close to each other.
+    val motion = spring<Float>(stiffness = Spring.StiffnessMedium)
     val heights = remember { mutableStateMapOf<String, Float>() }
-    val viewer = remember { BringIntoViewRequester() }
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) } // read only while scrolling: not a state
     var order by remember { mutableStateOf(ids) }
     var dragged by remember { mutableStateOf<String?>(null) }
     var dragTop by remember { mutableFloatStateOf(0f) }
@@ -97,6 +114,31 @@ internal fun PlayerOrder(
     fun top(id: String) = order.takeWhile { it != id }.fold(0f) { y, other -> y + height(other) + gap }
     fun buzz(type: HapticFeedbackType) {
         if (vibration) haptics.performHapticFeedback(type)
+    }
+
+    /** Moves the row in the air, and the others out of its way. */
+    fun dragTo(id: String, y: Float) {
+        val end = order.sumOf { height(it).toDouble() }.toFloat() + gap * (order.size - 1)
+        dragTop = y.coerceIn(-height(id) / 2, end - height(id) / 2)
+        val rest = top(id)
+        val pulled = if (dragTop > rest) (dragTop - slack).coerceAtLeast(rest) else (dragTop + slack).coerceAtMost(rest)
+        val next = reorder(order, id, pulled, gap, ::height)
+        if (next != order) {
+            order = next
+            buzz(HapticFeedbackType.SegmentTick)
+        }
+    }
+
+    /** Scrolls while the row is held near an edge. The list moves under the finger, so the row moves back as much. */
+    suspend fun scrollAtEdges(id: String) = with(density) {
+        while (dragged == id) {
+            withFrameNanos {}
+            val y = (place[0]?.takeIf { it.isAttached } ?: continue).positionInWindow().y + dragTop
+            val above = TopEdge.toPx() - y
+            val below = y + height(id) - (screen - BottomEdge.toPx())
+            val wanted = if (above > 0) -above else if (below > 0) below else continue
+            dragTo(id, dragTop + scroll.dispatchRawDelta((wanted / 8).coerceIn(-12.dp.toPx(), 12.dp.toPx())))
+        }
     }
 
     /** Sends the order; without a connection the old one comes back. */
@@ -121,17 +163,8 @@ internal fun PlayerOrder(
                 drag(down.id) { change ->
                     change.consume()
                     if (dragged != id) return@drag
-                    dragTop = (change.position.y - grab).coerceIn(-height(id) / 2, size.height - height(id) / 2)
-                    val next = reorder(order, id, dragTop, gap, ::height)
-                    if (next != order) {
-                        order = next
-                        buzz(HapticFeedbackType.SegmentTick)
-                    }
-                    follow?.cancel()
-                    follow = scope.launch {
-                        val margin = height(id)
-                        viewer.bringIntoView(Rect(0f, dragTop - margin, size.width.toFloat(), dragTop + 2 * margin))
-                    }
+                    dragTo(id, change.position.y - grab)
+                    if (follow == null) follow = scope.launch { scrollAtEdges(id) }
                 }
             } finally {
                 follow?.cancel()
@@ -146,7 +179,7 @@ internal fun PlayerOrder(
     }
 
     Column(
-        Modifier.fillMaxWidth().bringIntoViewRequester(viewer).then(gesture),
+        Modifier.fillMaxWidth().zIndex(1f).onGloballyPositioned { place[0] = it }.then(gesture),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
         order.forEachIndexed { index, id ->

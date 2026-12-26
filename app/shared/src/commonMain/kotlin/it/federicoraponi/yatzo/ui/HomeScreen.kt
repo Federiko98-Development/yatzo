@@ -70,6 +70,7 @@ fun HomeScreen(
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
     var secretDice by rememberSaveable { mutableStateOf(false) }
+    var freeDice by rememberSaveable { mutableStateOf(false) }
     var gold by remember { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
     val current = games.current?.takeIf { it.moves.isNotEmpty() }
@@ -136,13 +137,17 @@ fun HomeScreen(
             }
         }
         Row(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+            if (settings.value.hasDice) {
+                FilledTonalIconButton({ freeDice = true }) { Icon(YatzoIcons.Die, strings.rollDice) }
+            }
             FilledTonalIconButton(onHistory) { Icon(YatzoIcons.Chart, strings.history) }
             FilledTonalIconButton(onSettings) { Icon(YatzoIcons.Settings, strings.settings) }
         }
     }
 
     Confetti(gold)
-    if (secretDice) SecretDice(rememberDice(null), settings, show = true) { secretDice = false }
+    if (secretDice) SecretDice(rememberDice(null), settings, home = true, sure = true) { secretDice = false }
+    if (freeDice) SecretDice(rememberDice(null), settings, home = true) { freeDice = false }
     if (choosing) {
         NewGameSheet(games, settings, onDismiss = { choosing = false }) {
             choosing = false

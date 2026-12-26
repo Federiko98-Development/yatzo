@@ -24,7 +24,7 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
         ) { settings.update { copy(theme = it) } }
 
         SectionTitle(strings.colors)
-        PalettePicker(value.palette) { settings.update { copy(palette = it) } }
+        PalettePicker(value.activePalette, value.premium) { settings.update { copy(palette = it) } }
 
         SectionTitle(strings.language)
         ChoiceRow(

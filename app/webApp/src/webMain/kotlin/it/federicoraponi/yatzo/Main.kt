@@ -6,5 +6,9 @@ import androidx.compose.ui.window.ComposeViewport
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val platform = WebPlatform()
-    ComposeViewport(viewportContainerId = "app") { App(platform) }
+    ComposeViewport(
+        viewportContainerId = "app",
+        // Without it the page would go under the notch and the bars of the iPhone.
+        configure = { enableBrowserWindowInsets = true },
+    ) { App(platform) }
 }

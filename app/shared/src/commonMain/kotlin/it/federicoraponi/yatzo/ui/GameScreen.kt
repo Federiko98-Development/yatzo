@@ -107,6 +107,7 @@ fun GameScreen(games: GuestGames, previousBest: Int?, settings: SettingsStore, o
                         score.total > best -> strings.newRecord
                         else -> strings.record(best)
                     },
+                    secret = !score.complete,
                 )
                 Sections(sheet, wide, onPick = { editing = it }, onFix = { fixing = it })
                 if (!score.complete) {
@@ -131,7 +132,7 @@ fun GameScreen(games: GuestGames, previousBest: Int?, settings: SettingsStore, o
             ToolbarButton(strings.newGame, YatzoIcons.Restart) { choosing = true }
         }
 
-        if (rolling) SecretDice(dice, settings, show = false) { rolling = false }
+        if (rolling) SecretDice(dice, settings) { rolling = false }
         CheerOverlay(cheer) { cheer = null }
     }
 

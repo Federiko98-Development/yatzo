@@ -25,10 +25,15 @@ data class Settings(
     val logoTaps: Int = 0,
     /** The golden die of the home has been found. */
     val golden: Boolean = false,
+    /** A Yahtzee with the dice of the home has won [Palette.Gold]. */
+    val premium: Boolean = false,
     /** Rules chosen for the last game, proposed again for the next one. */
     val rules: GameOptions = GameOptions.NewGame,
 ) {
     val hasDice get() = golden || logoTaps >= DICE_TAPS
+
+    /** The prize can go away with the account that holds it. */
+    val activePalette get() = if (palette == Palette.Gold && !premium) Palette.Mint else palette
 }
 
 const val DICE_TAPS = 32

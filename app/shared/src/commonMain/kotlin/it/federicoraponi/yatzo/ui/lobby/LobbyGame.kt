@@ -214,7 +214,7 @@ internal fun LobbyGame(
                 if (shown != null) {
                     val sheet = view.sheet(shown)
                     Column {
-                        TotalCard(sheet, note = shown.name.takeIf { mine.size > 1 })
+                        TotalCard(sheet, note = shown.name.takeIf { mine.size > 1 }, secret = true)
                         val pick: ((Category) -> Unit)? =
                             if (canScore && shown.id == view.current) ({ editing = it }) else null
                         val canFix = connected && view.contest == null
@@ -231,7 +231,7 @@ internal fun LobbyGame(
                 Spacer(Modifier.height(24.dp))
             }
         }
-        if (rolling) SecretDice(dice, settings, show = false) { rolling = false }
+        if (rolling) SecretDice(dice, settings) { rolling = false }
         MoveToast(
             view, toast && view.contest == null, correction, connected, send,
             Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp),

@@ -26,6 +26,7 @@ data class Profile(
     val avatar: Int = 0,
     val dice: Boolean = false,
     val golden: Boolean = false,
+    val premium: Boolean = false,
     val passkeys: List<Passkey> = emptyList(),
 )
 
@@ -109,9 +110,10 @@ class Account(
         val known = profile ?: return
         val now = settings.value
         val same = (now.name.isBlank() || now.name == known.name) && now.avatar == known.avatar &&
-            now.hasDice == known.dice && now.golden == known.golden
+            now.hasDice == known.dice && now.golden == known.golden &&
+            now.premium == known.premium
         if (same) return
-        val change = Change(now.name.takeIf { it.isNotBlank() }, now.avatar, now.hasDice, now.golden)
+        val change = Change(now.name.takeIf { it.isNotBlank() }, now.avatar, now.hasDice, now.golden, now.premium)
         quietly { receive(server.call(HttpMethod.Patch, "/me", apiJson.encodeToString(change))) }
     }
 
@@ -167,6 +169,7 @@ class Account(
                 name = if (fresh.name.isNotEmpty() && fresh.name != known?.name) fresh.name else name,
                 avatar = if (changed) fresh.avatar else avatar,
                 golden = golden || fresh.golden,
+                premium = premium || fresh.premium,
                 logoTaps = if (fresh.dice) logoTaps.coerceAtLeast(DICE_TAPS) else logoTaps,
             )
         }
@@ -184,6 +187,7 @@ class Account(
                 name = "",
                 avatar = 0,
                 golden = golden && gone?.golden != true,
+                premium = premium && gone?.premium != true,
                 logoTaps = if (gone?.dice == true) 0 else logoTaps,
             )
         }
@@ -207,7 +211,13 @@ class Account(
     private data class Code(val email: String, val code: String? = null, val language: String)
 
     @Serializable
-    private data class Change(val name: String?, val avatar: Int, val dice: Boolean, val golden: Boolean)
+    private data class Change(
+        val name: String?,
+        val avatar: Int,
+        val dice: Boolean,
+        val golden: Boolean,
+        val premium: Boolean,
+    )
 
     @Serializable
     private data class Ceremony(val session: String, val options: JsonObject)

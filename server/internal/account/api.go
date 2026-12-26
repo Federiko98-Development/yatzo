@@ -174,7 +174,7 @@ func (s *Service) replyMe(c *gin.Context, user User) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"email": user.Email, "name": user.Name, "avatar": user.Avatar,
-		"dice": user.Dice, "golden": user.Golden, "passkeys": list,
+		"dice": user.Dice, "golden": user.Golden, "premium": user.Premium, "passkeys": list,
 	})
 }
 
@@ -201,6 +201,7 @@ func (s *Service) updateMe(c *gin.Context, user User) {
 		Language string  `json:"language"`
 		Dice     bool    `json:"dice"` // once found, the secrets stay
 		Golden   bool    `json:"golden"`
+		Premium  bool    `json:"premium"`
 	}
 	if c.ShouldBindJSON(&body) != nil {
 		httputil.Refuse(c, http.StatusBadRequest, "bad_request")
@@ -215,6 +216,7 @@ func (s *Service) updateMe(c *gin.Context, user User) {
 		user.Name = name
 	}
 	user.Golden = user.Golden || body.Golden
+	user.Premium = user.Premium || body.Premium
 	user.Dice = user.Dice || body.Dice || user.Golden
 	if body.Avatar != nil {
 		if *body.Avatar < 0 || *body.Avatar > game.GoldenAvatar || (*body.Avatar == game.GoldenAvatar && !user.Golden) {
