@@ -16,6 +16,12 @@ abstract class Platform(val baseUrl: String, val passkeys: PasskeyClient, val st
     /** Like [store], for what must not be read even with the phone in hand. The browser keeps its own secrets. */
     open val secrets: LocalStore get() = store
 
+    /** Version in use, such as 1.2.3. */
+    abstract val version: String
+
+    /** GitHub repository with the newer releases, or null where the app is always up to date. */
+    open val repository: String? = null
+
     /** Lobby code of the link that opened the app, until the app uses it. */
     var invite: String? by mutableStateOf(null)
 

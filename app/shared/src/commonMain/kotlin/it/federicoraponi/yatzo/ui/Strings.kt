@@ -60,6 +60,13 @@ interface Strings {
     val colors: String
     fun name(palette: Palette): String
     val vibration: String
+    fun version(name: String): String
+    val checkingVersion: String
+    val latestVersion: String
+    fun newVersion(name: String): String
+    val versionUnknown: String
+    val updatesItself: String
+    val update: String
 
     /** What the logo says when it is tapped too much, by number of taps. */
     val logoComplaints: Map<Int, String>
@@ -282,6 +289,13 @@ object ItalianStrings : Strings {
     }
 
     override val vibration = "Vibrazione"
+    override fun version(name: String) = "Versione $name"
+    override val checkingVersion = "Cerco aggiornamenti…"
+    override val latestVersion = "È la più recente"
+    override fun newVersion(name: String) = "È uscita la $name"
+    override val versionUnknown = "Non riesco a cercare aggiornamenti. Tocca per riprovare"
+    override val updatesItself = "Il sito si aggiorna da solo"
+    override val update = "Aggiorna"
 
     override val logoComplaints = mapOf(
         6 to "Hai finito?",
@@ -558,6 +572,13 @@ object EnglishStrings : Strings {
     }
 
     override val vibration = "Vibration"
+    override fun version(name: String) = "Version $name"
+    override val checkingVersion = "Looking for updates…"
+    override val latestVersion = "It is the latest one"
+    override fun newVersion(name: String) = "Version $name is out"
+    override val versionUnknown = "Cannot look for updates. Tap to try again"
+    override val updatesItself = "The site updates itself"
+    override val update = "Update"
 
     override val logoComplaints = mapOf(
         6 to "Are you done?",

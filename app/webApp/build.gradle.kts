@@ -22,3 +22,10 @@ kotlin {
         }
     }
 }
+
+// The page tells the app its version.
+tasks.withType<ProcessResources>().configureEach {
+    val version = providers.gradleProperty("yatzo.versionName").get() // local, for the configuration cache
+    inputs.property("version", version)
+    filesMatching("index.html") { filter { it.replace("@version@", version) } }
+}

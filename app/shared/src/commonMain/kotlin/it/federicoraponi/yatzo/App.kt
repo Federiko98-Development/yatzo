@@ -128,7 +128,7 @@ fun App(platform: Platform) {
                                 onEnter = ::enter,
                             )
                         }
-                        Screen.Settings -> SettingsScreen(settings, ::home)
+                        Screen.Settings -> SettingsScreen(platform, settings, ::home)
                         Screen.Profile -> ProfileScreen(account, settings, ::home)
                         Screen.History -> HistoryScreen(history, profile != null, { screen = Screen.Profile }, ::home)
                     }

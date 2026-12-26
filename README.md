@@ -27,7 +27,7 @@ In Italian and English, light and dark, with six color themes. On Android 12 and
 1. Download `yatzo.apk` from the [latest release](https://github.com/Federiko98-Development/yatzo/releases/latest).
 2. Open it and, if Android asks, allow your browser to install apps.
 
-It needs Android 8 or later and does not update itself: install newer releases over the old one. This app talks to `yatzo.federicoraponi.it`. For your own server, [build your own](#your-own-android-app).
+It needs Android 8 or later and does not update itself: the settings tell when a newer release is out, to install over the old one. This app talks to `yatzo.federicoraponi.it`. For your own server, [build your own](#your-own-android-app).
 
 On iPhone, use the web version.
 
@@ -195,7 +195,7 @@ The design is described in [PLAN.md](PLAN.md) (in Italian).
 ### Releases
 
 - **Website and server:** every push to `main` that passes the tests is published as `ghcr.io/federiko98-development/yatzo:latest` and goes online.
-- **Android:** a tag such as `v1.0.0` builds the signed app and publishes it as a GitHub release. Before the first one, run `scripts/create-keystore.sh` once: it creates the signing key and stores it in the secrets of the repository. Keep a copy of the key, because without it installed apps can never be updated.
+- **Android:** set the version in `app/gradle.properties` and push it to `main`; then a tag with the same version, such as `v1.0.0`, builds the signed app and publishes it as a GitHub release. Before the first one, run `scripts/create-keystore.sh` once: it creates the signing key and stores it in the secrets of the repository. Keep a copy of the key, because without it installed apps can never be updated.
 
 A fork publishes its own image and app. Set these in the GitHub settings of the repository, under *Secrets and variables → Actions*:
 

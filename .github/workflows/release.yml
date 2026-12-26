@@ -27,13 +27,11 @@ jobs:
         run: |
           test -n "$KEYSTORE_BASE64" || { echo "::error::Run scripts/create-keystore.sh first"; exit 1; }
           echo "$KEYSTORE_BASE64" | base64 -d > "$YATZO_KEYSTORE_FILE"
-          version="${GITHUB_REF_NAME#v}"
-          IFS=. read -r major minor patch <<< "$version"
+          grep -qx "yatzo.versionName=${GITHUB_REF_NAME#v}" gradle.properties || { echo "::error::The tag differs from the version in app/gradle.properties"; exit 1; }
           ./gradlew :androidApp:assembleRelease \
             "-Pyatzo.baseUrl=$PUBLIC_URL" \
             "-Pyatzo.applicationId=$APPLICATION_ID" \
-            "-Pyatzo.versionName=$version" \
-            "-Pyatzo.versionCode=$((major * 10000 + minor * 100 + patch))"
+            "-Pyatzo.repository=$GITHUB_REPOSITORY"
           cp androidApp/build/outputs/apk/release/androidApp-release.apk "$RUNNER_TEMP/yatzo.apk"
       - name: Publish the release
         env:

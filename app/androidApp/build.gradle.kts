@@ -6,6 +6,7 @@ plugins {
 }
 
 val baseUrl = providers.gradleProperty("yatzo.baseUrl").getOrElse("https://yatzo.federicoraponi.it")
+val appVersion = providers.gradleProperty("yatzo.versionName").get()
 val releaseKeystore: String? = providers.environmentVariable("YATZO_KEYSTORE_FILE").orNull
 
 android {
@@ -20,9 +21,12 @@ android {
         applicationId = providers.gradleProperty("yatzo.applicationId").getOrElse("it.federicoraponi.yatzo")
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = providers.gradleProperty("yatzo.versionCode").getOrElse("1").toInt()
-        versionName = providers.gradleProperty("yatzo.versionName").getOrElse("0.0.1-dev")
+        versionCode = appVersion.split(".").fold(0) { code, part -> code * 100 + part.toInt() } // 1.2.3 is 10203
+        versionName = appVersion
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
+        // Where to look for newer releases.
+        val repository = providers.gradleProperty("yatzo.repository").getOrElse("Federiko98-Development/yatzo")
+        buildConfigField("String", "REPOSITORY", "\"$repository\"")
         // Invite links and passkeys belong to the site the app is built for.
         manifestPlaceholders["host"] = URI(baseUrl).host
         resValue("string", "asset_statements", """[{\"include\": \"$baseUrl/.well-known/assetlinks.json\"}]""")

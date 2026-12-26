@@ -40,6 +40,8 @@ class WebLocalStore : LocalStore {
 
 private fun pageOrigin(): String = js("window.location.origin")
 
+private fun pageVersion(): String = js("document.querySelector('meta[name=version]').content")
+
 private fun pagePath(): String = js("window.location.pathname")
 
 private fun clearPath() {
@@ -60,6 +62,8 @@ class WebPlatform : Platform(pageOrigin(), WebPasskeyClient(), WebLocalStore()) 
         invite = inviteCode(pagePath())
         clearPath()
     }
+
+    override val version = pageVersion()
 
     override val canScan = false
 

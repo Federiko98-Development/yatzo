@@ -15,6 +15,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         platform = object : AndroidPlatform(this, BuildConfig.BASE_URL) {
+            override val version = BuildConfig.VERSION_NAME
+            override val repository = BuildConfig.REPOSITORY
+
             /** The app theme can differ from the system one. */
             override fun onDarkTheme(dark: Boolean) {
                 val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
