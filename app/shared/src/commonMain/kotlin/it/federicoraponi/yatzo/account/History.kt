@@ -35,7 +35,7 @@ data class PlayedGame(
 }
 
 @Serializable
-data class GameResult(val name: String, val avatar: Int, val total: Int, val me: Boolean)
+data class GameResult(val name: String, val avatar: Int, val total: Int, val me: Boolean, val crown: Boolean = false)
 
 data class Stats(
     val games: Int,

@@ -21,7 +21,8 @@ func (l *Lobby) PlayerOf(user, member string) *Player {
 }
 
 // Claim links the player of a device to an account, once per lobby and device.
-func (l *Lobby) Claim(user, member string) bool {
+// Admins get a crown.
+func (l *Lobby) Claim(user, member string, admin bool) bool {
 	if slices.ContainsFunc(l.Players, func(p Player) bool {
 		return p.User == user || (p.Owner == member && p.User != "")
 	}) {
@@ -31,7 +32,7 @@ func (l *Lobby) Claim(user, member string) bool {
 	if p == nil {
 		return false
 	}
-	p.User = user
+	p.User, p.Crown = user, admin
 	return true
 }
 
@@ -50,7 +51,7 @@ func (l *Lobby) Forget(user string) {
 		if m := l.member(p.Owner); m != nil {
 			m.Name = ""
 		}
-		p.User, p.Name = "", ""
+		p.User, p.Name, p.Crown = "", "", false
 	}
 }
 
@@ -78,7 +79,8 @@ func (l *Lobby) Follow(old *Lobby, id string) error {
 		if err != nil {
 			return err
 		}
-		l.Players[len(l.Players)-1].User = p.User
+		added := &l.Players[len(l.Players)-1]
+		added.User, added.Crown = p.User, p.Crown
 		joined = true
 	}
 	if joined {

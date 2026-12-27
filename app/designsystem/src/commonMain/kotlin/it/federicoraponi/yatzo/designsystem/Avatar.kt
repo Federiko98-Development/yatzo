@@ -42,10 +42,25 @@ val avatarCount = avatars.size
 /** Extra avatar for who finds the golden die. Same number on the server. */
 const val GOLDEN_AVATAR = 10
 
-/** Shape of a player with the first letter of the name. Decorative for screen readers. */
+/** Shape of a player with the first letter of the name, and the [crown] of an admin. Decorative for screen readers. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun Avatar(avatar: Int, name: String, modifier: Modifier = Modifier, size: Dp = 44.dp, dimmed: Boolean = false) {
+fun Avatar(
+    avatar: Int,
+    name: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    dimmed: Boolean = false,
+    crown: Boolean = false,
+) {
+    if (crown) {
+        // The shape makes room for the crown, so nothing leaves the usual square.
+        Box(modifier.size(size), contentAlignment = Alignment.BottomCenter) {
+            Avatar(avatar, name, size = size * 0.84f, dimmed = dimmed)
+            Crown(size * 0.46f, Modifier.align(Alignment.TopCenter).alpha(if (dimmed) 0.4f else 1f))
+        }
+        return
+    }
     val letter = @Composable { ink: Color, shadow: Shadow? ->
         Text(
             name.trim().take(1).uppercase(),

@@ -101,7 +101,7 @@ fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, onBack: () -> Unit
     Page(strings.createLobby, onBack) {
         ProfileFields(strings.yourName, name, avatar, settings.value.golden, { name = it }, { avatar = it })
         SectionTitle(strings.rules)
-        OptionSwitches(options) { options = it }
+        OptionSwitches(options, lobby = true) { options = it }
         Spacer(Modifier.height(16.dp))
         ErrorText(request.error)
         BigButton(strings.create, YatzoIcons.AddPerson, enabled = name.isNotBlank() && !request.running) {

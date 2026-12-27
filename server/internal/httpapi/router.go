@@ -44,7 +44,9 @@ func New(cfg config.Config, db Pinger, lobbies *lobby.Hub, accounts *account.Ser
 	lobbies.Register(r, cfg.PublicURL, accounts.UserID)
 	accounts.Register(r)
 
-	r.NoRoute(webApp(cfg.WebDir))
+	app := webApp(cfg.WebDir)
+	r.GET("/admin", adminPage(accounts, lobbies, cfg.Version, app))
+	r.NoRoute(app)
 	// Other sites cannot use the session of a browser.
 	return http.NewCrossOriginProtection().Handler(r), nil
 }

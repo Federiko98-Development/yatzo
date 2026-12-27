@@ -49,4 +49,5 @@ type User struct {
 	Golden    bool
 	CreatedAt time.Time
 	Premium   bool
+	LastSeen  *time.Time
 }

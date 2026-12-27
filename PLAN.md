@@ -41,7 +41,7 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 
 - **Home:** "Partita veloce" (ospite), "Crea lobby", "Entra con codice". Se c'è una partita in corso, compare "Riprendi". Accesso a storico e profilo.
 - **Partita ospite:** una scheda con 13 caselle, totale e progresso verso il bonus. Salvataggio a ogni tocco, annulla libero, funziona senza rete.
-- **Crea lobby:** nome, avatar e colore; opzioni bonus Yahtzee, Joker e Yahtzee mai a zero.
+- **Crea lobby:** nome, avatar e colore; opzioni bonus Yahtzee, Joker, Yahtzee mai a zero e "Dove lo segno?".
 - **Sala d'attesa:** QR grande, codice, condivisione del link, elenco giocatori, "Aggiungi giocatore su questo telefono", ordine dei turni manuale o casuale.
 - **Entra:** inquadri il QR con la fotocamera del telefono e si apre l'app, oppure il web se non è installata. In alternativa scrivi il codice. Lo scanner interno c'è solo su Android.
 - **Partita:**
@@ -50,6 +50,10 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
   - La scheda si vede come elenco o come griglia a due colonne, che sta in una schermata; la scelta resta. Con testi molto grandi c'è solo l'elenco.
   - Per qualche secondo, in basso: toast con l'ultima giocata e "Contesta"; si toglie trascinandolo. Dopo, la giocata si riapre toccando il suo giocatore.
 - **Inserimento:** tocchi una casella e si apre un pannello con pulsanti grandi. Serie alta: sei valori possibili. Full, scale, Yahtzee: punteggio pieno o 0. Tris, Poker, Chance: griglia 5–30. Segnare 0 richiede conferma.
+- **"Dove lo segno?":** inserisci i cinque dadi e vedi quanto valgono in ogni casella libera, dal valore più alto; un tocco segna. In lobby si può spegnere dalle opzioni.
+- **"Come si segna":** guida con un esempio a dadi per casella e i casi particolari. Si apre dalla home, dalla sala d'attesa e dalla partita, dove dice anche quali regole sono attive.
+- **Aggiornamento dell'app Android:** all'avvio cerca su GitHub una versione più recente. Un avviso nella home, che si può chiudere, la scarica e apre l'installazione di Android.
+- **Pagina admin (`/admin`):** di sola lettura, per gli account in `YATZO_ADMIN_EMAILS`. Iscritti con ultimo giorno di accesso, partite, lobby aperte, mai i punteggi in corso. Agli altri l'indirizzo apre l'app. Gli admin portano una corona, assegnata dal server.
 - **Avvisi:** la giocata degli altri e "Tocca a te!" appaiono in basso per circa 5 secondi e si tolgono scorrendo. La pagina non si muove; un tocco sull'avviso del turno riporta in cima.
 - **Rivelazione:** dall'ultimo al primo posto, poi schede complete, grafico dell'andamento con chi era in testa a ogni round, immagine della classifica da condividere e "Rivincita". Grafico e immagine ci sono anche nello storico.
 - **Storico e statistiche:** partite, media, record, percentuale Yahtzee e bonus alto, vittorie (solo lobby).
@@ -180,6 +184,7 @@ I dati nascosti **non vengono mai inviati**. Il server prepara uno stato diverso
 - I codici via email restano solo in memoria: durano 10 minuti e c'è una sola istanza.
 - Migrazioni SQL versionate, non `AutoMigrate`, per non rischiare modifiche impreviste ai dati reali.
 - Le lobby mai iniziate scadono dopo 24 ore; le partite ferme vengono chiuse dopo 7 giorni.
+- Dell'accesso si conserva solo l'ultimo giorno (`users.last_seen`), nessun indirizzo IP.
 - Eliminando l'account si cancellano email, passkey e sessioni; nelle partite altrui resta "Giocatore eliminato".
 
 ## 7. Accesso e sicurezza

@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
@@ -54,6 +55,18 @@ fun DicePips(face: Int, size: Dp, modifier: Modifier = Modifier, color: Color = 
             drawCircle(color, radius, Offset(radius + column * step, radius + row * step))
         }
     }
+}
+
+/** A die lying on the table. A [dimmed] one does not count. */
+@Composable
+fun SmallDie(face: Int, size: Dp, modifier: Modifier = Modifier, dimmed: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .size(size)
+            .background(if (dimmed) colors.surfaceContainerHighest else colors.primary, RoundedCornerShape(size * 0.26f)),
+        contentAlignment = Alignment.Center,
+    ) { DicePips(face, size * 0.58f, color = if (dimmed) colors.onSurfaceVariant.copy(alpha = 0.6f) else colors.onPrimary) }
 }
 
 /** Where each of six pips goes on every face: spare pips hide under the others, so they split and merge. */

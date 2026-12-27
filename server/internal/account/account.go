@@ -11,6 +11,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -32,6 +33,13 @@ type User struct {
 	Golden    bool
 	CreatedAt time.Time
 	Premium   bool
+	LastSeen  *time.Time // the day, nil when it was before they were kept
+}
+
+// Player is an account as the admin page shows it.
+type Player struct {
+	User                            User
+	Passkeys, SoloGames, LobbyGames int
 }
 
 type Passkey struct {
@@ -60,6 +68,10 @@ type Store interface {
 	User(ctx context.Context, id string) (User, error)
 	SaveUser(ctx context.Context, u User) error
 	DeleteUser(ctx context.Context, id string) error
+	// MarkSeen records that the user is here today.
+	MarkSeen(ctx context.Context, user string) error
+	// Players lists every account, the last seen first.
+	Players(ctx context.Context) ([]Player, error)
 
 	CreateSession(ctx context.Context, hash, user string, expires time.Time) error
 	Session(ctx context.Context, hash string) (user string, expires time.Time, err error)
@@ -86,6 +98,7 @@ type Service struct {
 	lobbies *lobby.Hub
 	wa      *webauthn.WebAuthn
 	secure  bool // cookies only over HTTPS
+	admins  []string
 
 	codes      codes
 	ceremonies ceremonies
@@ -96,6 +109,7 @@ type Options struct {
 	RPID      string
 	RPOrigins []string
 	Secure    bool
+	Admins    []string // email addresses in lower case
 }
 
 // New needs a nil mail when no email can be sent.
@@ -104,7 +118,45 @@ func New(o Options, store Store, mail Mailer, lobbies *lobby.Hub) (*Service, err
 	if err != nil {
 		return nil, err
 	}
-	return &Service{store: store, mail: mail, lobbies: lobbies, wa: wa, secure: o.Secure}, nil
+	s := &Service{store: store, mail: mail, lobbies: lobbies, wa: wa, secure: o.Secure, admins: o.Admins}
+	lobbies.IsAdmin = s.isAdmin
+	return s, nil
+}
+
+func (s *Service) isAdmin(ctx context.Context, id string) bool {
+	if len(s.admins) == 0 || s.store == nil {
+		return false
+	}
+	user, err := s.store.User(ctx, id)
+	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			slog.Error("read admin", "error", err)
+		}
+		return false
+	}
+	return s.admin(user)
+}
+
+// admin trusts the address of an account: a code sent there created it.
+func (s *Service) admin(u User) bool { return slices.Contains(s.admins, u.Email) }
+
+// Admin gives the user of a request, only when it is an admin.
+func (s *Service) Admin(r *http.Request) (User, bool) {
+	id := s.UserID(r)
+	if id == "" {
+		return User{}, false
+	}
+	user, err := s.store.User(r.Context(), id)
+	return user, err == nil && s.admin(user)
+}
+
+// Players lists every account, for the admin page.
+func (s *Service) Players(ctx context.Context) ([]Player, error) { return s.store.Players(ctx) }
+
+func (s *Service) seen(ctx context.Context, user string) {
+	if err := s.store.MarkSeen(ctx, user); err != nil {
+		slog.Error("mark seen", "error", err)
+	}
 }
 
 // UserID tells who sent a request, or "" for a guest.

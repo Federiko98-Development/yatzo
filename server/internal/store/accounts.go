@@ -114,3 +114,17 @@ func (s *Store) SoloGames(ctx context.Context, user string) ([]account.SoloGame,
 	}
 	return list, err
 }
+
+func (s *Store) MarkSeen(ctx context.Context, user string) error { return s.q.MarkSeen(ctx, user) }
+
+func (s *Store) Players(ctx context.Context) ([]account.Player, error) {
+	rows, err := s.q.Players(ctx)
+	list := make([]account.Player, len(rows))
+	for i, row := range rows {
+		list[i] = account.Player{
+			User: account.User(row.User), Passkeys: int(row.Passkeys),
+			SoloGames: int(row.SoloGames), LobbyGames: int(row.LobbyGames),
+		}
+	}
+	return list, err
+}

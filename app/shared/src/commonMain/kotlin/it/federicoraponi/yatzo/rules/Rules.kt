@@ -40,6 +40,8 @@ data class GameOptions(
     val joker: Boolean = true,
     /** The Yahtzee box takes a zero only when it is the last one left. */
     val zeroYahtzeeLast: Boolean = false,
+    /** Not a rule: players of a lobby may ask the app where to score their dice. */
+    val diceHelp: Boolean = true,
 ) {
     companion object {
         val NewGame = GameOptions(zeroYahtzeeLast = true)
@@ -115,6 +117,17 @@ data class Sheet(val options: GameOptions = GameOptions(), val moves: List<Move>
     }
 
     /**
+     * The move that five real [dice] make in a box, or null when the rules do not allow it.
+     * Unlike [allowed], which knows only the score, here the dice tell everything.
+     */
+    fun moveFor(category: Category, dice: List<Int>): Move? {
+        val extra = if (dice.distinct().size == 1 && isUsed(Category.Yahtzee)) dice.first() else 0
+        val allowed = allowed(category, extra)
+        val value = if (extra != 0) allowed.singleOrNull() else worth(category, dice).takeIf { it in allowed }
+        return value?.let { Move(category, it, extra) }
+    }
+
+    /**
      * Adds a move, or returns null when it is not allowed. Values that only five
      * equal dice can give count as an extra Yahtzee even when not declared.
      */
@@ -173,6 +186,23 @@ private fun baseValues(category: Category): List<Int> = when (category) {
     Category.Chance -> (5..30).toList()
     Category.Yahtzee -> listOf(0, YAHTZEE_VALUE)
     else -> category.face?.let { face -> (0..5).map { it * face } } ?: listOf(0, fixedValues.getValue(category))
+}
+
+/** Points of five dice in a box, whatever the rest of the sheet. */
+fun worth(category: Category, dice: List<Int>): Int {
+    val most = dice.groupingBy { it }.eachCount().values.sortedDescending()
+    fun straight(length: Int) = (1..7 - length).any { first -> dice.containsAll((first..<first + length).toList()) }
+    val sum = dice.sum()
+    return when (category) {
+        Category.ThreeOfAKind -> if (most[0] >= 3) sum else 0
+        Category.FourOfAKind -> if (most[0] >= 4) sum else 0
+        Category.FullHouse -> if (most == listOf(3, 2)) 25 else 0
+        Category.SmallStraight -> if (straight(4)) 30 else 0
+        Category.LargeStraight -> if (straight(5)) 40 else 0
+        Category.Yahtzee -> if (most[0] == 5) YAHTZEE_VALUE else 0
+        Category.Chance -> sum
+        else -> dice.filter { it == category.face }.sum()
+    }
 }
 
 /** The face when only five equal dice give that value, otherwise 0. */

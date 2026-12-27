@@ -255,7 +255,7 @@ func checkView(t *testing.T, l *Lobby, viewer string, online func(string) bool) 
 			t.Fatalf("%s sees the sheet of %v: %v", viewer, p["name"], shown)
 		}
 		for key := range p {
-			if !slices.Contains([]string{"id", "name", "avatar", "mine", "host", "online", "removed", "sheet"}, key) {
+			if !slices.Contains([]string{"id", "name", "avatar", "mine", "host", "online", "removed", "crown", "sheet"}, key) {
 				t.Fatalf("unexpected player field %q", key)
 			}
 		}
@@ -267,14 +267,14 @@ func checkView(t *testing.T, l *Lobby, viewer string, online func(string) bool) 
 
 func TestClaimForgetFollow(t *testing.T) {
 	l := started(t)
-	if !l.Claim("u1", "anna") || l.Claim("u1", "bruno") || l.Claim("u2", "anna") {
+	if !l.Claim("u1", "anna", true) || l.Claim("u1", "bruno", true) || l.Claim("u2", "anna", true) {
 		t.Error("one account for a device, one player for an account")
 	}
-	if p := l.PlayerOf("u1", ""); p == nil || p.Name != "anna" {
+	if p := l.PlayerOf("u1", ""); p == nil || p.Name != "anna" || !p.Crown {
 		t.Errorf("player of the account: %+v", p)
 	}
 	next := New("NEXT22", "anna", l.Options, time.Now())
-	if err := next.Follow(l, "anna"); err != nil || next.PlayerOf("u1", "") == nil || !next.IsMember("anna") {
+	if err := next.Follow(l, "anna"); err != nil || next.PlayerOf("u1", "") == nil || !next.PlayerOf("u1", "").Crown || !next.IsMember("anna") {
 		t.Errorf("follow: %v %+v", err, next)
 	}
 	if err := next.Follow(l, "nobody"); !errors.Is(err, ErrNotMember) {
@@ -282,7 +282,7 @@ func TestClaimForgetFollow(t *testing.T) {
 	}
 	l.Forget("u1")
 	data, _ := json.Marshal(l)
-	if l.PlayerOf("", "anna") == nil || l.PlayerOf("", "anna").Name != "" || strings.Contains(string(data), "u1") {
+	if l.PlayerOf("", "anna") == nil || l.PlayerOf("", "anna").Name != "" || strings.Contains(string(data), "u1") || strings.Contains(string(data), "crown") {
 		t.Errorf("still there: %s", data)
 	}
 }

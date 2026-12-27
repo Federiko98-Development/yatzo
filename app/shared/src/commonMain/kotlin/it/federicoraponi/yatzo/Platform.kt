@@ -23,6 +23,15 @@ abstract class Platform(val baseUrl: String, val passkeys: PasskeyClient, val st
     /** GitHub repository with the newer releases, or null where the app is always up to date. */
     open val repository: String? = null
 
+    /** False until the person lets the app install updates, which happens once. */
+    open val canInstall: Boolean get() = true
+
+    /** Opens the system setting for [canInstall] and returns it when the person comes back. */
+    open suspend fun allowInstall(): Boolean = canInstall
+
+    /** Downloads a version of [repository], telling the progress from 0 to 1, and asks the system to install it. */
+    open suspend fun install(version: String, onProgress: (Float) -> Unit) {}
+
     /** Lobby code of the link that opened the app, until the app uses it. */
     var invite: String? by mutableStateOf(null)
 

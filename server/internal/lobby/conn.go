@@ -121,7 +121,8 @@ func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code, user string,
 
 	// Who signs in during a game finds it in the history too.
 	if user != "" && r.claimable(user, member) {
-		if err := r.change(func(l *game.Lobby) error { l.Claim(user, member); return nil }); err != nil {
+		admin := h.admin(req.Context(), user)
+		if err := r.change(func(l *game.Lobby) error { l.Claim(user, member, admin); return nil }); err != nil {
 			slog.Error("claim player", "error", err)
 		}
 	}
@@ -173,7 +174,7 @@ func (r *room) claimable(user, member string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	copied, err := clone(r.state)
-	return err == nil && copied.Claim(user, member)
+	return err == nil && copied.Claim(user, member, false)
 }
 
 func errorCode(err error) string {

@@ -63,6 +63,7 @@ func serve() error {
 	go hub.CleanUp(ctx)
 	accounts, err := account.New(account.Options{
 		RPID: cfg.RPID, RPOrigins: cfg.RPOrigins, Secure: strings.HasPrefix(cfg.PublicURL, "https:"),
+		Admins: cfg.AdminEmails,
 	}, users, mailer(cfg), hub)
 	if err != nil {
 		return err

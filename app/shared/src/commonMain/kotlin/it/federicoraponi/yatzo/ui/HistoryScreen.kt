@@ -123,7 +123,7 @@ private fun GameItem(game: PlayedGame, index: Int, count: Int, onClick: () -> Un
         verticalAlignment = Alignment.CenterVertically,
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
         leadingContent = {
-            if (mine != null) Avatar(mine.avatar, mine.name)
+            if (mine != null) Avatar(mine.avatar, mine.name, crown = mine.crown)
             else Icon(YatzoIcons.Die, null, Modifier.padding(10.dp), MaterialTheme.colorScheme.primary)
         },
         supportingContent = { Text(formatDate(game.finishedAt, strings.languageTag)) },
@@ -160,7 +160,7 @@ private fun GameDetail(platform: Platform, history: History, game: PlayedGame, o
         Text(formatDate(game.finishedAt, strings.languageTag), style = MaterialTheme.typography.headlineSmallEmphasized)
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             ranked.forEachIndexed { index, result ->
-                RankItem(game.position(result), result.avatar, result.name, result.total, index, ranked.size, index == chosen) {
+                RankItem(game.position(result), result.avatar, result.name, result.crown, result.total, index, ranked.size, index == chosen) {
                     chosen = index
                 }
             }
@@ -182,7 +182,7 @@ private fun GameDetail(platform: Platform, history: History, game: PlayedGame, o
         }
     }
     if (sharing) {
-        val places = ranked.map { Place(game.position(it), it.avatar, it.name, it.total) }
+        val places = ranked.map { Place(game.position(it), it.avatar, it.name, it.total, it.crown) }
         ShareRanking(platform, places, game.finishedAt) { sharing = false }
     }
 }

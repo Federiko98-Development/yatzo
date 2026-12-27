@@ -23,6 +23,30 @@ interface Strings {
     val zeroYahtzeeOption: String
     val zeroYahtzeeHint: String
     val zeroYahtzeeRefused: String
+    val diceHelpOption: String
+    val diceHelpHint: String
+    val whereToScore: String
+    val pickDice: String
+    fun pickedDie(face: Int): String
+    val clearDice: String
+    val worthPoints: String
+    val worthNothing: String
+    val onlyJokerBoxes: String
+
+    val adminPage: String
+    val guide: String
+    val guideTurn: String
+    val upperGuide: String
+    val upperBonusGuide: String
+    val specialCases: String
+    val zeroTitle: String
+    val zeroGuide: String
+    val extraYahtzeeTitle: String
+    val extraYahtzeeGuide: String
+    val jokerGuide: String
+    val zeroYahtzeeGuide: String
+    val ruleOn: String
+    val ruleOff: String
     val start: String
     val replaceWarning: String
 
@@ -75,6 +99,12 @@ interface Strings {
     val versionUnknown: String
     val updatesItself: String
     val update: String
+    fun downloading(percent: Int): String
+    val updateFailed: String
+    val tryAgain: String
+    val closeNotice: String
+    val allowInstall: String
+    val goOn: String
 
     /** What the logo says when it is tapped too much, by number of taps. */
     val logoComplaints: Map<Int, String>
@@ -247,6 +277,32 @@ object ItalianStrings : Strings {
     override val zeroYahtzeeOption = "Yahtzee mai a zero"
     override val zeroYahtzeeHint = "La casella Yahtzee si può azzerare solo se è l'ultima rimasta"
     override val zeroYahtzeeRefused = "In questa partita puoi segnare 0 qui solo quando è l'ultima casella."
+    override val diceHelpOption = "Dove lo segno?"
+    override val diceHelpHint = "Chi vuole può chiedere all'app quanto valgono i suoi dadi"
+    override val whereToScore = "Dove lo segno?"
+    override val pickDice = "Tocca i cinque dadi che hai tirato"
+    override fun pickedDie(face: Int) = "Togli il $face"
+    override val clearDice = "Ricomincia"
+    override val worthPoints = "Tocca una casella per segnare"
+    override val worthNothing = "Qui valgono zero"
+    override val onlyJokerBoxes = "Hai fatto un altro Yahtzee: le regole permettono solo queste caselle."
+
+    override val adminPage = "Pagina admin"
+    override val guide = "Come si segna"
+    override val guideTurn = "Al tuo turno tiri i dadi fino a tre volte, tenendo ogni volta quelli che vuoi. Poi segni una casella. " +
+        "Ogni casella si usa una volta sola: dopo 13 turni vince chi ha più punti."
+    override val upperGuide = "Sono le caselle da Uno a Sei. Contano solo i dadi con quel numero, sommati tra loro."
+    override val upperBonusGuide = "Con almeno 63 punti nella serie alta ne ricevi altri 35. Ci arrivi con tre dadi uguali per ogni numero."
+    override val specialCases = "Casi particolari"
+    override val zeroTitle = "Quando non hai niente"
+    override val zeroGuide = "Devi segnare comunque una casella libera. Se i dadi non vanno bene per quella casella, segni 0 e resta occupata."
+    override val extraYahtzeeTitle = "Un altro Yahtzee"
+    override val extraYahtzeeGuide = "Se nella casella Yahtzee hai già 50, ogni Yahtzee in più vale altri 100 punti, oltre a quelli della casella che segni."
+    override val jokerGuide = "Con la casella Yahtzee già usata, uno Yahtzee va prima nella casella del suo numero. " +
+        "Se è occupata, vai nella serie bassa: Full, Scala piccola e Scala grande valgono i punti pieni."
+    override val zeroYahtzeeGuide = "Nella casella Yahtzee puoi segnare 0 solo se è l'ultima rimasta."
+    override val ruleOn = "Attivo in questa partita"
+    override val ruleOff = "Spento in questa partita"
     override val start = "Inizia"
     override val replaceWarning = "La partita in corso verrà eliminata."
 
@@ -312,6 +368,12 @@ object ItalianStrings : Strings {
     override val versionUnknown = "Non riesco a cercare aggiornamenti. Tocca per riprovare"
     override val updatesItself = "Il sito si aggiorna da solo"
     override val update = "Aggiorna"
+    override fun downloading(percent: Int) = "Scarico la nuova versione… $percent%"
+    override val updateFailed = "Aggiornamento non riuscito"
+    override val tryAgain = "Riprova"
+    override val closeNotice = "Chiudi l'avviso"
+    override val allowInstall = "La prima volta Android vuole il tuo permesso: nella prossima schermata attiva l'interruttore, poi torna indietro."
+    override val goOn = "Continua"
 
     override val logoComplaints = mapOf(
         6 to "Hai finito?",
@@ -538,6 +600,32 @@ object EnglishStrings : Strings {
     override val zeroYahtzeeOption = "Never zero the Yahtzee"
     override val zeroYahtzeeHint = "The Yahtzee box can take a zero only when it is the last one left"
     override val zeroYahtzeeRefused = "In this game you can score 0 here only when it is the last box."
+    override val diceHelpOption = "Where do I score it?"
+    override val diceHelpHint = "Anyone can ask the app what their dice are worth"
+    override val whereToScore = "Where do I score it?"
+    override val pickDice = "Tap the five dice you rolled"
+    override fun pickedDie(face: Int) = "Remove the $face"
+    override val clearDice = "Start again"
+    override val worthPoints = "Tap a box to score it"
+    override val worthNothing = "Worth zero here"
+    override val onlyJokerBoxes = "You rolled another Yahtzee: the rules allow only these boxes."
+
+    override val adminPage = "Admin page"
+    override val guide = "How to score"
+    override val guideTurn = "On your turn you roll the dice up to three times, keeping the ones you like. Then you score one box. " +
+        "Each box is used only once: after 13 turns the highest total wins."
+    override val upperGuide = "These are the boxes from Ones to Sixes. Only the dice with that number count, added together."
+    override val upperBonusGuide = "With at least 63 points in the upper section you get 35 more. Three equal dice for each number are enough."
+    override val specialCases = "Special cases"
+    override val zeroTitle = "When nothing fits"
+    override val zeroGuide = "You still have to score a free box. If the dice do not fit it, you score 0 and the box is used."
+    override val extraYahtzeeTitle = "Another Yahtzee"
+    override val extraYahtzeeGuide = "If the Yahtzee box already has 50, each further Yahtzee is worth 100 more points, on top of those of the box you score."
+    override val jokerGuide = "With the Yahtzee box already used, a Yahtzee goes first in the box of its number. " +
+        "If that is taken, use the lower section: Full house and both straights are worth full points."
+    override val zeroYahtzeeGuide = "You can score 0 in the Yahtzee box only when it is the last one left."
+    override val ruleOn = "On in this game"
+    override val ruleOff = "Off in this game"
     override val start = "Start"
     override val replaceWarning = "The game in progress will be deleted."
 
@@ -603,6 +691,12 @@ object EnglishStrings : Strings {
     override val versionUnknown = "Cannot look for updates. Tap to try again"
     override val updatesItself = "The site updates itself"
     override val update = "Update"
+    override fun downloading(percent: Int) = "Downloading the new version… $percent%"
+    override val updateFailed = "The update failed"
+    override val tryAgain = "Try again"
+    override val closeNotice = "Close the notice"
+    override val allowInstall = "The first time Android wants your permission: turn on the switch in the next screen, then come back."
+    override val goOn = "Continue"
 
     override val logoComplaints = mapOf(
         6 to "Are you done?",

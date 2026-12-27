@@ -12,6 +12,17 @@ import (
 	"github.com/Federiko98-Development/yatzo/server/internal/game"
 )
 
+const countRevealed = `-- name: CountRevealed :one
+SELECT count(*) FROM lobbies WHERE phase = 'revealed'
+`
+
+func (q *Queries) CountRevealed(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countRevealed)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createLobby = `-- name: CreateLobby :exec
 INSERT INTO lobbies (code, phase, state, created_at) VALUES ($1, $2, $3, $4)
 `
@@ -75,6 +86,35 @@ func (q *Queries) LobbiesWithPlayer(ctx context.Context, player []byte) ([]*game
 			return nil, err
 		}
 		items = append(items, state)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openLobbies = `-- name: OpenLobbies :many
+SELECT state, updated_at FROM lobbies WHERE phase <> 'revealed' ORDER BY updated_at DESC
+`
+
+type OpenLobbiesRow struct {
+	State     *game.Lobby
+	UpdatedAt time.Time
+}
+
+func (q *Queries) OpenLobbies(ctx context.Context) ([]OpenLobbiesRow, error) {
+	rows, err := q.db.Query(ctx, openLobbies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OpenLobbiesRow
+	for rows.Next() {
+		var i OpenLobbiesRow
+		if err := rows.Scan(&i.State, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -5,7 +5,7 @@ const STATIC = [
     "/manifest.webmanifest", "/icon.svg", "/icon-192.png",
 ];
 const HASHED = /\/[0-9a-f]{16,}\.\w+$/; // the content never changes
-const LIVE = /^\/(api|ws|healthz|\.well-known)(\/|$)/;
+const LIVE = /^\/(api|ws|admin|healthz|\.well-known)(\/|$)/;
 const SLOW_NETWORK = 4000;
 
 self.addEventListener("install", () => self.skipWaiting());

@@ -14,3 +14,9 @@ SELECT state FROM lobbies WHERE state -> 'players' @> @player::jsonb;
 DELETE FROM lobbies
 WHERE (phase = 'waiting' AND updated_at < now() - interval '24 hours')
    OR (phase IN ('playing', 'finished') AND updated_at < now() - interval '7 days');
+
+-- name: OpenLobbies :many
+SELECT state, updated_at FROM lobbies WHERE phase <> 'revealed' ORDER BY updated_at DESC;
+
+-- name: CountRevealed :one
+SELECT count(*) FROM lobbies WHERE phase = 'revealed';

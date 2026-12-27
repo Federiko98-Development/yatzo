@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -13,11 +14,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
+import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.net.toUri
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.KeyStore
 import java.text.DateFormat
 import java.util.Date
@@ -27,7 +32,13 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AndroidLocalStore(context: Context) : LocalStore {
     private val preferences = context.getSharedPreferences("yatzo", Context.MODE_PRIVATE)
@@ -104,6 +115,71 @@ abstract class AndroidPlatform(private val activity: Activity, baseUrl: String) 
             .addOnSuccessListener { cont.resume(it.rawValue) }
             .addOnCanceledListener { cont.resume(null) }
             .addOnFailureListener { cont.resume(null) }
+    }
+
+    override val canInstall get() = activity.packageManager.canRequestPackageInstalls()
+
+    override suspend fun allowInstall(): Boolean {
+        activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${activity.packageName}".toUri()))
+        withTimeoutOrNull(5_000) { while (activity.hasWindowFocus()) delay(100) } // the setting opens
+        while (!activity.hasWindowFocus()) delay(200)
+        return canInstall
+    }
+
+    /** The system asks the person to confirm, and refuses an app signed with another key. */
+    override suspend fun install(version: String, onProgress: (Float) -> Unit) {
+        val apk = withContext(Dispatchers.IO) {
+            val folder = File(activity.cacheDir, "updates").apply { mkdirs() }
+            val file = folder.resolve("yatzo-$version.apk")
+            if (!isUpdate(file)) { // otherwise it is here from the last attempt
+                folder.listFiles()?.forEach(File::delete)
+                val part = folder.resolve("part")
+                download("https://github.com/$repository/releases/download/v$version/yatzo.apk", part, onProgress)
+                check(part.renameTo(file) && isUpdate(file)) { "not an update of this app" }
+            }
+            file
+        }
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.share", apk)
+        activity.startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
+    }
+
+    private fun isUpdate(file: File): Boolean {
+        val packages = activity.packageManager
+        val found = packages.getPackageArchiveInfo(file.path, 0) ?: return false
+        val installed = packages.getPackageInfo(activity.packageName, 0)
+        return found.packageName == installed.packageName &&
+            PackageInfoCompat.getLongVersionCode(found) > PackageInfoCompat.getLongVersionCode(installed)
+    }
+
+    private suspend fun download(url: String, file: File, onProgress: (Float) -> Unit) = coroutineScope {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 15_000
+        try {
+            check(connection.responseCode == HttpURLConnection.HTTP_OK) { "HTTP ${connection.responseCode}" }
+            val size = connection.contentLengthLong
+            connection.inputStream.use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        done += read
+                        if (size > 0) onProgress(done.toFloat() / size)
+                    }
+                    check(size <= 0 || done == size) { "incomplete download" }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 
     override fun share(text: String) {

@@ -46,3 +46,20 @@ ON CONFLICT DO NOTHING;
 
 -- name: SoloGames :many
 SELECT * FROM solo_games WHERE user_id = $1;
+
+-- name: MarkSeen :exec
+UPDATE users SET last_seen = current_date WHERE id = $1 AND last_seen IS DISTINCT FROM current_date;
+
+-- name: Players :many
+WITH played AS (
+    SELECT p ->> 'user' AS user_id, count(*) AS games
+    FROM lobbies, jsonb_array_elements(state -> 'players') AS p
+    WHERE phase = 'revealed' AND p ->> 'user' IS NOT NULL AND p -> 'removed' IS NULL
+    GROUP BY 1
+)
+SELECT sqlc.embed(users),
+       (SELECT count(*) FROM passkeys WHERE passkeys.user_id = users.id) AS passkeys,
+       (SELECT count(*) FROM solo_games WHERE solo_games.user_id = users.id) AS solo_games,
+       coalesce(played.games, 0)::bigint AS lobby_games
+FROM users LEFT JOIN played ON played.user_id = users.id
+ORDER BY users.last_seen DESC NULLS LAST, users.created_at DESC;

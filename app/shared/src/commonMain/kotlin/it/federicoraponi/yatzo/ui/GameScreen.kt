@@ -64,6 +64,8 @@ fun GameScreen(games: GuestGames, previousBest: Int?, settings: SettingsStore, o
     var editing by remember { mutableStateOf<Category?>(null) }
     val dice = rememberDice(sheet.moves.size)
     var rolling by rememberSaveable { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
     var ending by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     var cheer by remember { mutableStateOf<Cheer?>(null) }
@@ -75,6 +77,7 @@ fun GameScreen(games: GuestGames, previousBest: Int?, settings: SettingsStore, o
     fun play(move: Move) {
         val next = games.play(move) ?: return
         editing = null
+        asking = false
         if (settings.value.vibration) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         cheer = cheerFor(sheet, next, strings)
     }
@@ -97,8 +100,12 @@ fun GameScreen(games: GuestGames, previousBest: Int?, settings: SettingsStore, o
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     BackButton(onBack)
                     Spacer(Modifier.weight(1f))
+                    GuideButton { reading = true }
                     GridButton(settings, wide)
                     if (settings.value.hasDice && !sheet.score.complete) RollDiceButton { rolling = true }
+                }
+                if (!sheet.score.complete) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.Center) { DiceHelpButton { asking = true } }
                 }
                 val score = sheet.score
                 val best = previousBest ?: 0
@@ -146,6 +153,8 @@ fun GameScreen(games: GuestGames, previousBest: Int?, settings: SettingsStore, o
         }
     }
     editing?.let { ScoreSheet(sheet, it, onDismiss = { editing = null }, onPlay = ::play) }
+    if (asking) DiceHelp(sheet, dice.result, onDismiss = { asking = false }, onPlay = ::play)
+    if (reading) GuideSheet(sheet.options) { reading = false }
     if (ending) {
         Confirm(strings.endGameQuestion, strings.endGame, { ending = false }) {
             games.abandon()

@@ -91,9 +91,13 @@ import it.federicoraponi.yatzo.ui.Cheer
 import it.federicoraponi.yatzo.ui.CheerOverlay
 import it.federicoraponi.yatzo.ui.Confirm
 import it.federicoraponi.yatzo.ui.ContentWidth
+import it.federicoraponi.yatzo.ui.DiceHelp
+import it.federicoraponi.yatzo.ui.DiceHelpButton
 import it.federicoraponi.yatzo.ui.FixSheet
 import it.federicoraponi.yatzo.ui.FullSheet
 import it.federicoraponi.yatzo.ui.GridButton
+import it.federicoraponi.yatzo.ui.GuideButton
+import it.federicoraponi.yatzo.ui.GuideSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.RollDiceButton
 import it.federicoraponi.yatzo.ui.ScoreSheet
@@ -134,6 +138,8 @@ internal fun LobbyGame(
     val dice = rememberDice(view.turn)
     var rolling by rememberSaveable { mutableStateOf(false) }
     var managing by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
+    var asking by remember(view.turn) { mutableStateOf(false) }
     var cheer by remember { mutableStateOf<Cheer?>(null) }
     // With more players on this phone, the sheet that its owner chose to open.
     var openSheet by remember(view.turn) { mutableStateOf(mine.singleOrNull()?.id) }
@@ -190,6 +196,7 @@ internal fun LobbyGame(
     fun play(sheet: Sheet, move: Move) {
         if (!send(LobbyAction("move", turn = view.turn, move = move))) return
         editing = null
+        asking = false
         standingIn = false
         if (settings.value.vibration) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         sheet.play(move)?.let { cheer = cheerFor(sheet, it, strings) }
@@ -219,6 +226,7 @@ internal fun LobbyGame(
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                     )
+                    GuideButton { reading = true }
                     if (mine.isNotEmpty()) GridButton(settings, wide)
                     if (settings.value.hasDice && view.phase == Phase.Playing && mine.isNotEmpty()) {
                         RollDiceButton { rolling = true }
@@ -227,7 +235,9 @@ internal fun LobbyGame(
                 PlayerStrip(view, onReview = { reviewing = true }) { managing = true }
                 Box(Modifier.onSizeChanged(keepSheetStill)) {
                     if (view.phase == Phase.Playing) {
-                        TurnCard(view, connected, { standingIn = true }) { send(LobbyAction("skip", turn = view.turn)) }
+                        val ask: (() -> Unit)? =
+                            if (view.options.diceHelp && myTurn && canScore && openSheet == view.current) ({ asking = true }) else null
+                        TurnCard(view, connected, ask, { standingIn = true }) { send(LobbyAction("skip", turn = view.turn)) }
                     } else {
                         FinishedCard(view, connected) { send(LobbyAction("reveal")) }
                     }
@@ -271,6 +281,11 @@ internal fun LobbyGame(
         val sheet = view.sheet(current)
         ScoreSheet(sheet, box, onDismiss = { editing = null }) { play(sheet, it) }
     }
+    if (current != null && asking && canScore) {
+        val sheet = view.sheet(current)
+        DiceHelp(sheet, dice.result, onDismiss = { asking = false }) { play(sheet, it) }
+    }
+    if (reading) GuideSheet(view.options) { reading = false }
     val used = view.standInUsed
     if (current != null && used != null && standingIn && canScore) {
         FullSheet({ standingIn = false }) {
@@ -351,7 +366,7 @@ private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Un
                 BadgedBox(
                     { if (last != null) MoveBadge(last.move) },
                     Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                ) { Avatar(player.avatar, player.name, dimmed = !player.online) }
+                ) { Avatar(player.avatar, player.name, dimmed = !player.online, crown = player.crown) }
                 Text(player.name, maxLines = 1, style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -389,7 +404,7 @@ private fun StatusCard(container: Color, content: Color, body: @Composable Colum
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TurnCard(view: LobbyView, connected: Boolean, onStandIn: () -> Unit, onSkip: () -> Unit) {
+private fun TurnCard(view: LobbyView, connected: Boolean, onAsk: (() -> Unit)?, onStandIn: () -> Unit, onSkip: () -> Unit) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
     val current = view.currentPlayer ?: return
@@ -399,10 +414,13 @@ private fun TurnCard(view: LobbyView, connected: Boolean, onStandIn: () -> Unit,
         if (current.mine) colors.tertiaryContainer else colors.surfaceBright,
         if (current.mine) colors.onTertiaryContainer else colors.onSurface,
     ) {
-        Text(
-            if (alone) strings.yourTurn else strings.turnOf(current.name),
-            style = MaterialTheme.typography.headlineSmallEmphasized,
-        )
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (alone) strings.yourTurn else strings.turnOf(current.name),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+            )
+            if (onAsk != null) DiceHelpButton(onAsk)
+        }
         if (!current.online) Text(strings.offline)
         if (view.host && !current.mine) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -505,7 +523,7 @@ private fun MoveToast(
     val last = view.last ?: return
     val player = view.player(last.player) ?: return
     Toast(shown, last.version, colors.inverseSurface, colors.inverseOnSurface, onDismiss) {
-        Avatar(player.avatar, player.name)
+        Avatar(player.avatar, player.name, crown = player.crown)
         MoveText(player.name, last, Modifier.weight(1f), correction)
         Text("${last.move.value}", style = MaterialTheme.typography.headlineMediumEmphasized)
         if (last.canContest) {
@@ -538,7 +556,7 @@ private fun MoveText(name: String, last: LastMove, modifier: Modifier, correctio
 private fun MoveRow(view: LobbyView, last: LastMove) {
     val player = view.player(last.player) ?: return
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(player.avatar, player.name)
+        Avatar(player.avatar, player.name, crown = player.crown)
         MoveText(player.name, last, Modifier.weight(1f))
         Text("${last.move.value}", style = MaterialTheme.typography.displaySmallEmphasized)
     }
@@ -596,7 +614,7 @@ private fun PassThePhone(view: LobbyView, onOpen: (String) -> Unit) {
     if (current != null) {
         StatusCard(colors.primaryContainer, colors.onPrimaryContainer) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(current.avatar, current.name, size = 64.dp)
+                Avatar(current.avatar, current.name, size = 64.dp, crown = current.crown)
                 Text(strings.passTo(current.name), style = MaterialTheme.typography.headlineSmallEmphasized)
             }
             BigButton(strings.iAm(current.name)) { onOpen(current.id) }

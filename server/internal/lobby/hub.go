@@ -26,6 +26,9 @@ type Hub struct {
 	store     Store
 	hostGrace time.Duration // how long an absent host keeps the role
 
+	// IsAdmin tells which accounts wear a crown. Nil: none.
+	IsAdmin func(ctx context.Context, user string) bool
+
 	mu    sync.Mutex
 	rooms map[string]*room
 }
@@ -59,7 +62,7 @@ func (h *Hub) create(ctx context.Context, member, user, name string, avatar int,
 			return "", err
 		}
 		if user != "" {
-			l.Claim(user, member)
+			l.Claim(user, member, h.admin(ctx, user))
 		}
 		err := h.store.CreateLobby(ctx, l)
 		if errors.Is(err, ErrCodeTaken) {
@@ -67,6 +70,10 @@ func (h *Hub) create(ctx context.Context, member, user, name string, avatar int,
 		}
 		return l.Code, err
 	}
+}
+
+func (h *Hub) admin(ctx context.Context, user string) bool {
+	return user != "" && h.IsAdmin != nil && h.IsAdmin(ctx, user)
 }
 
 func newCode() string {

@@ -24,6 +24,7 @@ internal fun RankItem(
     position: Int,
     avatar: Int,
     name: String,
+    crown: Boolean,
     total: Int,
     index: Int,
     count: Int,
@@ -41,7 +42,7 @@ internal fun RankItem(
         leadingContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$position", style = MaterialTheme.typography.headlineSmallEmphasized)
-                Avatar(avatar, name)
+                Avatar(avatar, name, crown = crown)
             }
         },
         trailingContent = { Text("$total", style = MaterialTheme.typography.headlineSmallEmphasized) },

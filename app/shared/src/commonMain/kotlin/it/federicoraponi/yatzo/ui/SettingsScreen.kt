@@ -11,26 +11,18 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.game.LanguageChoice
 import it.federicoraponi.yatzo.game.SettingsStore
 import it.federicoraponi.yatzo.game.ThemeChoice
-import it.federicoraponi.yatzo.net.isNewer
-import it.federicoraponi.yatzo.net.latestVersion
-import kotlinx.coroutines.launch
+import it.federicoraponi.yatzo.net.Updater
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsScreen(platform: Platform, settings: SettingsStore, onBack: () -> Unit) {
+fun SettingsScreen(platform: Platform, updater: Updater, settings: SettingsStore, onBack: () -> Unit) {
     val strings = LocalStrings.current
     val value = settings.value
     Page(strings.settings, onBack) {
@@ -61,34 +53,22 @@ fun SettingsScreen(platform: Platform, settings: SettingsStore, onBack: () -> Un
         SwitchItem(strings.vibration, null, value.vibration, 0, 2) {
             settings.update { copy(vibration = it) }
         }
-        VersionItem(platform)
+        VersionItem(platform, updater)
     }
 }
 
-/** The version in use. Opening the settings looks for a newer one, and then a tap opens its page. */
+/** The version in use. Opening the settings looks for a newer one, and then a tap installs it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun VersionItem(platform: Platform) {
+private fun VersionItem(platform: Platform, updater: Updater) {
     val strings = LocalStrings.current
-    val links = LocalUriHandler.current
-    val scope = rememberCoroutineScope()
     val repository = platform.repository
-    var checking by remember { mutableStateOf(repository != null) }
-    var latest by remember { mutableStateOf<String?>(null) }
+    val newer = updater.newer
+    val progress = updater.progress
+    LaunchedEffect(Unit) { updater.check() }
 
-    suspend fun check() {
-        checking = true
-        latest = latestVersion(repository ?: return)
-        checking = false
-    }
-    if (repository != null) LaunchedEffect(Unit) { check() }
-
-    val newer = latest?.takeIf { isNewer(it, platform.version) }
     SegmentedListItem(
-        onClick = {
-            if (newer != null) links.openUri("https://github.com/$repository/releases/latest")
-            else if (repository != null && !checking) scope.launch { check() }
-        },
+        onClick = { if (newer != null) updater.install() else updater.check() },
         shapes = ListItemDefaults.segmentedShapes(1, 2),
         enabled = repository != null,
         verticalAlignment = Alignment.CenterVertically,
@@ -98,7 +78,7 @@ private fun VersionItem(platform: Platform) {
             disabledContentColor = MaterialTheme.colorScheme.onSurface,
             disabledSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
-        trailingContent = if (newer == null) null else ({
+        trailingContent = if (newer == null || progress != null) null else ({
             // Only looks like a button: the whole item is one.
             Text(
                 strings.update,
@@ -111,9 +91,11 @@ private fun VersionItem(platform: Platform) {
             Text(
                 when {
                     repository == null -> strings.updatesItself
-                    checking -> strings.checkingVersion
+                    progress != null -> strings.downloading((progress * 100).toInt())
+                    updater.failed -> strings.updateFailed
                     newer != null -> strings.newVersion(newer)
-                    latest != null -> strings.latestVersion
+                    updater.checking -> strings.checkingVersion
+                    updater.latest != null -> strings.latestVersion
                     else -> strings.versionUnknown
                 },
             )

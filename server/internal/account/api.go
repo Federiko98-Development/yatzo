@@ -142,6 +142,7 @@ func (s *Service) signIn(c *gin.Context, user User) {
 		fail(c, err)
 		return
 	}
+	s.seen(c.Request.Context(), user.ID)
 	s.setCookie(c, token, int(sessionTTL.Seconds()))
 	s.replyMe(c, user)
 }
@@ -175,11 +176,13 @@ func (s *Service) replyMe(c *gin.Context, user User) {
 	c.JSON(http.StatusOK, gin.H{
 		"email": user.Email, "name": user.Name, "avatar": user.Avatar,
 		"dice": user.Dice, "golden": user.Golden, "premium": user.Premium, "passkeys": list,
+		"admin": s.admin(user),
 	})
 }
 
-// me also keeps alive the session of who uses the app.
+// me also keeps alive the session of who uses the app, which asks at every start.
 func (s *Service) me(c *gin.Context, user User) {
+	s.seen(c.Request.Context(), user.ID)
 	hash, _ := sessionHash(c.Request)
 	_, expires, err := s.store.Session(c.Request.Context(), hash)
 	if err == nil && time.Until(expires) < sessionTTL-24*time.Hour {
@@ -313,6 +316,7 @@ type result struct {
 	Avatar int    `json:"avatar"`
 	Total  int    `json:"total"`
 	Me     bool   `json:"me"`
+	Crown  bool   `json:"crown,omitempty"`
 }
 
 // games lists the finished games of the account, or of the device of a guest.
@@ -334,7 +338,7 @@ func (s *Service) games(c *gin.Context) {
 		g := playedGame{Code: l.Code, FinishedAt: l.EndedAt().UnixMilli(), Sheet: Sheet{l.Options, me.Sheet}}
 		for _, p := range l.Players {
 			if !p.Removed {
-				g.Results = append(g.Results, result{p.Name, p.Avatar, p.Sheet.Score(l.Options).Total, p.ID == me.ID})
+				g.Results = append(g.Results, result{p.Name, p.Avatar, p.Sheet.Score(l.Options).Total, p.ID == me.ID, p.Crown})
 			}
 		}
 		list = append(list, g)

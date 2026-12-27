@@ -1,15 +1,15 @@
 package it.federicoraponi.yatzo.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +50,7 @@ import it.federicoraponi.yatzo.designsystem.Confetti
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.game.GuestGames
 import it.federicoraponi.yatzo.game.SettingsStore
+import it.federicoraponi.yatzo.net.Updater
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -57,7 +58,9 @@ fun HomeScreen(
     games: GuestGames,
     best: Int?,
     settings: SettingsStore,
+    updater: Updater,
     signedIn: Boolean,
+    admin: Boolean,
     lobbyCode: String?,
     onGame: () -> Unit,
     onLobby: () -> Unit,
@@ -65,6 +68,7 @@ fun HomeScreen(
     onJoin: () -> Unit,
     onProfile: () -> Unit,
     onHistory: () -> Unit,
+    onGuide: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -106,6 +110,9 @@ fun HomeScreen(
                 }
             }
             Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                updater.newer?.takeIf { it != settings.value.skippedVersion || updater.progress != null }?.let { version ->
+                    UpdateNotice(version, updater) { settings.update { copy(skippedVersion = version) } }
+                }
                 val primary = ButtonDefaults.buttonColors()
                 val tonal = ButtonDefaults.filledTonalButtonColors()
                 if (lobbyCode != null) {
@@ -131,7 +138,7 @@ fun HomeScreen(
                 Box(
                     Modifier.clip(CircleShape).clickable(onClickLabel = strings.profile, role = Role.Button, onClick = onProfile)
                         .semantics { contentDescription = strings.profile },
-                ) { Avatar(value.avatar, value.name, size = 48.dp) }
+                ) { Avatar(value.avatar, value.name, size = 48.dp, crown = admin) }
             } else {
                 FilledTonalIconButton(onProfile) { Icon(YatzoIcons.Person, strings.profile) }
             }
@@ -140,6 +147,7 @@ fun HomeScreen(
             if (settings.value.hasDice) {
                 FilledTonalIconButton({ freeDice = true }) { Icon(YatzoIcons.Die, strings.rollDice) }
             }
+            FilledTonalIconButton(onGuide) { Icon(YatzoIcons.Help, strings.guide) }
             FilledTonalIconButton(onHistory) { Icon(YatzoIcons.Chart, strings.history) }
             FilledTonalIconButton(onSettings) { Icon(YatzoIcons.Settings, strings.settings) }
         }

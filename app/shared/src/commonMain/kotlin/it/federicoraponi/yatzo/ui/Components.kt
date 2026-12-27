@@ -160,16 +160,22 @@ fun SwitchItem(
 }
 
 @Composable
-fun OptionSwitches(options: GameOptions, enabled: Boolean = true, onChange: (GameOptions) -> Unit) {
+fun OptionSwitches(options: GameOptions, enabled: Boolean = true, lobby: Boolean = false, onChange: (GameOptions) -> Unit) {
     val strings = LocalStrings.current
-    SwitchItem(strings.yahtzeeBonusOption, strings.yahtzeeBonusHint, options.yahtzeeBonus, 0, 3, enabled) {
+    val count = if (lobby) 4 else 3
+    SwitchItem(strings.yahtzeeBonusOption, strings.yahtzeeBonusHint, options.yahtzeeBonus, 0, count, enabled) {
         onChange(options.copy(yahtzeeBonus = it))
     }
-    SwitchItem(strings.jokerOption, strings.jokerHint, options.joker, 1, 3, enabled) {
+    SwitchItem(strings.jokerOption, strings.jokerHint, options.joker, 1, count, enabled) {
         onChange(options.copy(joker = it))
     }
-    SwitchItem(strings.zeroYahtzeeOption, strings.zeroYahtzeeHint, options.zeroYahtzeeLast, 2, 3, enabled) {
+    SwitchItem(strings.zeroYahtzeeOption, strings.zeroYahtzeeHint, options.zeroYahtzeeLast, 2, count, enabled) {
         onChange(options.copy(zeroYahtzeeLast = it))
+    }
+    if (lobby) {
+        SwitchItem(strings.diceHelpOption, strings.diceHelpHint, options.diceHelp, 3, count, enabled) {
+            onChange(options.copy(diceHelp = it))
+        }
     }
 }
 

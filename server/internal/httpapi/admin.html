@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="{{.T.lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Yatzo · {{.T.title}}</title>
+<style>
+:root { --bg: #eaefea; --card: #f6fbf5; --ink: #171d19; --soft: #404943; --main: #1c6b4a; --tint: #a7f4c9; --on-tint: #002113; --line: #dce5dd; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b211d; --card: #353b36; --ink: #dfe4de; --soft: #c0c9c1; --main: #8bd8ae; --tint: #005235; --on-tint: #a7f4c9; --line: #4a514b; }
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 1rem/1.45 system-ui, sans-serif; padding: 16px; }
+main { max-width: 960px; margin: auto; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.15rem; color: var(--main); margin: 32px 4px 10px; }
+nav { display: flex; gap: 8px; }
+nav a { background: var(--tint); color: var(--on-tint); text-decoration: none; padding: 12px 18px; border-radius: 24px; font-weight: 600; }
+nav a:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+dl.sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 20px; }
+.sum div, .lobby { background: var(--card); border-radius: 20px; padding: 16px; }
+.sum div:first-child { background: var(--tint); color: var(--on-tint); }
+.sum div { display: flex; flex-direction: column-reverse; }
+.sum dt { font-size: .9rem; }
+.sum dd { font-size: 2rem; font-weight: 700; line-height: 1.2; }
+.lobbies { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 8px; list-style: none; padding: 0; }
+.lobby b { letter-spacing: .06em; font-size: 1.1rem; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tag { background: var(--tint); color: var(--on-tint); padding: 2px 10px; border-radius: 12px; font-size: .85rem; font-weight: 600; }
+.lobby ul { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--soft); margin-right: 5px; }
+.dot.on { background: var(--main); border-color: var(--main); }
+.soft, .note { color: var(--soft); font-size: .9rem; overflow-wrap: anywhere; }
+.note { margin: 10px 4px 0; }
+.crown { width: 1em; height: 1em; vertical-align: -.1em; fill: #c98a12; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border-radius: 20px; overflow: hidden; }
+th, td { text-align: left; padding: 12px 16px; vertical-align: top; }
+th { font-size: .85rem; color: var(--soft); }
+td { border-top: 1px solid var(--line); }
+@media (max-width: 640px) {
+  thead { display: none; }
+  table, tbody, tr, td { display: block; }
+  tr { padding: 12px 16px; border-top: 1px solid var(--line); }
+  tbody tr:first-child { border-top: 0; }
+  td { border: 0; padding: 2px 0; display: flex; justify-content: space-between; gap: 16px; }
+  td[data-label]::before { content: attr(data-label); color: var(--soft); font-size: .9rem; }
+  td:first-child { display: block; padding-bottom: 6px; }
+}
+</style>
+</head>
+<body>
+{{$d := .}}
+<main>
+<header>
+  <h1>Yatzo · {{.T.title}}</h1>
+  <nav><a href="/admin">{{.T.refresh}}</a><a href="/">{{.T.app}}</a></nav>
+</header>
+<dl class="sum">
+  <div><dt>{{.T.accounts}}</dt><dd>{{len .Players}}</dd></div>
+  <div><dt>{{.T.active7}}</dt><dd>{{.Active7}}</dd></div>
+  <div><dt>{{.T.active30}}</dt><dd>{{.Active30}}</dd></div>
+  <div><dt>{{.T.lobbies}}</dt><dd>{{.Lobbies}}</dd></div>
+  <div><dt>{{.T.solo}}</dt><dd>{{.SoloGames}}</dd></div>
+</dl>
+
+<h2>{{.T.open}} · {{len .Open}}</h2>
+{{if .Open}}<ul class="lobbies">
+{{range .Open}}<li class="lobby">
+  <div class="top"><b>{{.Code}}</b><span class="tag">{{index $d.T (print .Phase)}}</span></div>
+  <p class="soft">{{if .Current}}{{$d.T.round}} {{.Round}}/13 · {{$d.T.turnOf}} {{.Current}} · {{end}}{{$d.Ago .UpdatedAt}}</p>
+  <ul>{{range .Players}}<li><span class="dot{{if .Online}} on{{end}}" role="img" aria-label="{{if .Online}}{{$d.T.online}}{{else}}{{$d.T.offline}}{{end}}"></span>{{or .Name $d.T.noName}}{{if .Crown}} {{template "crown"}}{{end}}</li>{{end}}</ul>
+  {{if .Spectators}}<p class="soft">{{$d.T.spectators}}: {{.Spectators}}</p>{{end}}
+</li>{{end}}
+</ul>
+<p class="note">{{.T.secret}}</p>{{else}}<p class="note">{{.T.noOpen}}</p>{{end}}
+
+<h2>{{.T.players}} · {{len .Players}}</h2>
+{{if .Players}}<table>
+<thead><tr><th>{{.T.players}}</th><th>{{.T.seen}}</th><th>{{.T.since}}</th><th>{{.T.games}}</th><th>{{.T.passkeys}}</th></tr></thead>
+<tbody>
+{{range .Players}}<tr>
+  <td><strong>{{or .User.Name $d.T.noName}}</strong><div class="soft">{{.User.Email}}</div></td>
+  <td data-label="{{$d.T.seen}}">{{$d.Day .User.LastSeen}}</td>
+  <td data-label="{{$d.T.since}}">{{.User.CreatedAt.Format "02/01/2006"}}</td>
+  <td data-label="{{$d.T.games}}"><span>{{.LobbyGames}} {{$d.T.inLobby}}, {{.SoloGames}} {{$d.T.alone}}</span></td>
+  <td data-label="{{$d.T.passkeys}}">{{.Passkeys}}</td>
+</tr>{{end}}
+</tbody>
+</table>
+<p class="note">{{.T.note}}</p>{{else}}<p class="note">{{.T.noPlayers}}</p>{{end}}
+<p class="note">{{.Version}}</p>
+</main>
+</body>
+</html>
+{{define "crown"}}<svg class="crown" viewBox="0 0 24 24" role="img" aria-label="admin"><path d="M3 18.5h18v2.5H3zM2 6l5 4.5L12 3l5 7.500L22 6l-1.500 11h-17z"/></svg>{{end}}

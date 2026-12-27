@@ -59,6 +59,7 @@ import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.FullSheet
+import it.federicoraponi.yatzo.ui.GuideSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.OptionSwitches
 import it.federicoraponi.yatzo.ui.Page
@@ -78,6 +79,7 @@ internal fun WaitingRoom(
 ) {
     val strings = LocalStrings.current
     var adding by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     Page(strings.lobby(view.code), onBack, scroll) {
         if (view.host) StartButtons(view, send) else WaitingForHost(view)
@@ -120,12 +122,15 @@ internal fun WaitingRoom(
         }
 
         SectionTitle(strings.rules)
-        OptionSwitches(view.options, enabled = view.host) { send(LobbyAction("options.set", options = it)) }
+        OptionSwitches(view.options, enabled = view.host, lobby = true) { send(LobbyAction("options.set", options = it)) }
+        Spacer(Modifier.height(8.dp))
+        BigButton(strings.guide, YatzoIcons.Help, main = false) { reading = true }
 
         Spacer(Modifier.height(16.dp))
         LeaveButton(onLeave, Modifier.align(Alignment.CenterHorizontally))
     }
 
+    if (reading) GuideSheet(view.options) { reading = false }
     if (adding) {
         var name by remember { mutableStateOf("") }
         var avatar by remember { mutableIntStateOf(view.players.size) }
@@ -277,7 +282,7 @@ internal fun PlayerItem(
                 if (handle) {
                     Icon(YatzoIcons.Handle, null, Modifier.padding(end = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Avatar(player.avatar, player.name, dimmed = !player.online)
+                Avatar(player.avatar, player.name, dimmed = !player.online, crown = player.crown)
             }
         },
         supportingContent = if (notes.isEmpty()) null else ({ Text(notes.joinToString(" · ")) }),

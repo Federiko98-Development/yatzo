@@ -27,7 +27,7 @@ In Italian and English, light and dark, with six color themes. On Android 12 and
 1. Download `yatzo.apk` from the [latest release](https://github.com/Federiko98-Development/yatzo/releases/latest).
 2. Open it and, if Android asks, allow your browser to install apps.
 
-It needs Android 8 or later and does not update itself: the settings tell when a newer release is out, to install over the old one. This app talks to `yatzo.federicoraponi.it`. For your own server, [build your own](#your-own-android-app).
+It needs Android 8 or later. When a newer release is out the home screen tells you: *Update* downloads it from GitHub and Android asks you to confirm. The first time it also asks to let Yatzo install updates. This app talks to `yatzo.federicoraponi.it`. For your own server, [build your own](#your-own-android-app).
 
 On iPhone, use the web version.
 
@@ -67,6 +67,7 @@ Everything else can be changed from `.env` too. [`.env.example`](selfhost/.env.e
 | Port, or the only address that can reach it | `YATZO_PORT` |
 | Version, or your own image | `YATZO_VERSION`, `YATZO_IMAGE` |
 | [Accounts](#3-turn-on-accounts-optional) | `YATZO_SMTP_*` |
+| [Admin page](#4-see-who-plays-optional) | `YATZO_ADMIN_EMAILS` |
 | [Backups](#backup-and-restore): folder, time, how many, second copy | `BACKUP_*`, `TZ` |
 | [Your own Android app](#your-own-android-app) | `YATZO_ANDROID_*` |
 
@@ -102,6 +103,10 @@ Accounts need a mail server for the sign-in codes. Without one, everything else 
 | `YATZO_SMTP_SECURITY` | Only for unusual servers: `starttls`, `tls` or `none` |
 
 Run `docker compose up -d` again after every change to `.env`.
+
+### 4. See who plays (optional)
+
+Set `YATZO_ADMIN_EMAILS` to the address of your account, or to more than one separated by commas. Then sign in and open `/admin` on your domain: accounts with the last day they were seen, games played and open lobbies. Scores in progress stay secret there too. Admins wear a crown that everyone in the lobby can see.
 
 ### Update
 

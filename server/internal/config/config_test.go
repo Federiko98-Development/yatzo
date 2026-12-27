@@ -26,3 +26,14 @@ func TestMailSecurity(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminEmails(t *testing.T) {
+	t.Setenv("YATZO_ADMIN_EMAILS", " Anna@Example.com, ,bruno@example.com")
+	if c, err := Load("test"); err != nil || len(c.AdminEmails) != 2 || c.AdminEmails[0] != "anna@example.com" {
+		t.Errorf("got %v, %v", c.AdminEmails, err)
+	}
+	t.Setenv("YATZO_ADMIN_EMAILS", "anna")
+	if _, err := Load("test"); err == nil {
+		t.Error("accepted what is not an address")
+	}
+}

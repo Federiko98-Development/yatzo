@@ -29,6 +29,8 @@ data class Settings(
     val golden: Boolean = false,
     /** A Yahtzee with the dice of the home has won [Palette.Gold]. */
     val premium: Boolean = false,
+    /** Newer version whose notice has been closed. */
+    val skippedVersion: String = "",
     /** Rules chosen for the last game, proposed again for the next one. */
     val rules: GameOptions = GameOptions.NewGame,
 ) {

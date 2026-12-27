@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/game"
 )
@@ -22,6 +23,15 @@ type Store interface {
 	DeleteStaleLobbies(context.Context) (int64, error)
 	// LobbiesOf finds those with a player of the account, or of the device when user is empty.
 	LobbiesOf(ctx context.Context, user, member string) ([]*game.Lobby, error)
+	// OpenLobbies are the games not revealed yet, the last used first.
+	OpenLobbies(ctx context.Context) ([]Open, error)
+	CountRevealed(ctx context.Context) (int, error)
+}
+
+// Open is a game not revealed yet, with the time of its last change.
+type Open struct {
+	Lobby     *game.Lobby
+	UpdatedAt time.Time
 }
 
 // MemoryStore is for tests and for running without a database.
@@ -80,4 +90,27 @@ func (s *MemoryStore) LobbiesOf(_ context.Context, user, member string) ([]*game
 		}
 	}
 	return list, nil
+}
+
+func (s *MemoryStore) OpenLobbies(context.Context) ([]Open, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var list []Open
+	for _, data := range s.lobbies {
+		var l game.Lobby
+		if err := json.Unmarshal(data, &l); err != nil {
+			return nil, err
+		}
+		if l.Phase != game.Revealed {
+			list = append(list, Open{&l, l.CreatedAt})
+		}
+	}
+	return list, nil
+}
+
+func (s *MemoryStore) CountRevealed(ctx context.Context) (int, error) {
+	open, err := s.OpenLobbies(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.lobbies) - len(open), err
 }

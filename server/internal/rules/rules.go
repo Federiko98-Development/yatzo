@@ -45,6 +45,8 @@ type Options struct {
 	// The Yahtzee box takes a zero only when it is the last one left. Games
 	// from before this rule do not have it.
 	ZeroYahtzeeLast bool `json:"zeroYahtzeeLast"`
+	// Not a rule: the app may tell the players where to score their dice.
+	DiceHelp bool `json:"diceHelp"`
 }
 
 // Move is a scored box. ExtraYahtzee is the die face (1-6) when the roll was a

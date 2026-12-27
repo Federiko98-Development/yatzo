@@ -19,6 +19,8 @@ type Config struct {
 	WebDir      string
 	Version     string
 
+	AdminEmails []string // accounts that see the admin page, in lower case
+
 	RPID      string   // WebAuthn relying party ID: the host of PublicURL
 	RPOrigins []string // web origin plus one origin per Android signing certificate
 
@@ -79,6 +81,17 @@ func Load(version string) (Config, error) {
 			from.Name = "Yatzo"
 		}
 		c.SMTPFrom = *from
+	}
+
+	for raw := range strings.SplitSeq(os.Getenv("YATZO_ADMIN_EMAILS"), ",") {
+		raw = strings.ToLower(strings.TrimSpace(raw))
+		if raw == "" {
+			continue
+		}
+		if address, err := mail.ParseAddress(raw); err != nil || address.Address != raw {
+			return c, errors.New("YATZO_ADMIN_EMAILS must be a comma separated list of email addresses")
+		}
+		c.AdminEmails = append(c.AdminEmails, raw)
 	}
 
 	for raw := range strings.SplitSeq(os.Getenv("YATZO_ANDROID_CERT_SHA256"), ",") {

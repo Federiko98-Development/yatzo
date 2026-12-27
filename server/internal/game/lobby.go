@@ -63,6 +63,7 @@ type Player struct {
 	User    string      `json:"user,omitempty"` // account of the person, never sent to the others
 	Name    string      `json:"name"`
 	Avatar  int         `json:"avatar"`
+	Crown   bool        `json:"crown,omitempty"` // the account is of an admin
 	Removed bool        `json:"removed,omitempty"`
 	Sheet   rules.Sheet `json:"sheet"`
 }

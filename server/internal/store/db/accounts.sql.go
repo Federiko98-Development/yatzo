@@ -106,6 +106,15 @@ func (q *Queries) ExtendSession(ctx context.Context, arg ExtendSessionParams) er
 	return err
 }
 
+const markSeen = `-- name: MarkSeen :exec
+UPDATE users SET last_seen = current_date WHERE id = $1 AND last_seen IS DISTINCT FROM current_date
+`
+
+func (q *Queries) MarkSeen(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, markSeen, id)
+	return err
+}
+
 const passkeys = `-- name: Passkeys :many
 SELECT id, user_id, credential, created_at FROM passkeys WHERE user_id = $1 ORDER BY created_at
 `
@@ -124,6 +133,62 @@ func (q *Queries) Passkeys(ctx context.Context, userID string) ([]Passkey, error
 			&i.UserID,
 			&i.Credential,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const players = `-- name: Players :many
+WITH played AS (
+    SELECT p ->> 'user' AS user_id, count(*) AS games
+    FROM lobbies, jsonb_array_elements(state -> 'players') AS p
+    WHERE phase = 'revealed' AND p ->> 'user' IS NOT NULL AND p -> 'removed' IS NULL
+    GROUP BY 1
+)
+SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen,
+       (SELECT count(*) FROM passkeys WHERE passkeys.user_id = users.id) AS passkeys,
+       (SELECT count(*) FROM solo_games WHERE solo_games.user_id = users.id) AS solo_games,
+       coalesce(played.games, 0)::bigint AS lobby_games
+FROM users LEFT JOIN played ON played.user_id = users.id
+ORDER BY users.last_seen DESC NULLS LAST, users.created_at DESC
+`
+
+type PlayersRow struct {
+	User       User
+	Passkeys   int64
+	SoloGames  int64
+	LobbyGames int64
+}
+
+func (q *Queries) Players(ctx context.Context) ([]PlayersRow, error) {
+	rows, err := q.db.Query(ctx, players)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlayersRow
+	for rows.Next() {
+		var i PlayersRow
+		if err := rows.Scan(
+			&i.User.ID,
+			&i.User.Email,
+			&i.User.Name,
+			&i.User.Avatar,
+			&i.User.Language,
+			&i.User.Dice,
+			&i.User.Golden,
+			&i.User.CreatedAt,
+			&i.User.Premium,
+			&i.User.LastSeen,
+			&i.Passkeys,
+			&i.SoloGames,
+			&i.LobbyGames,
 		); err != nil {
 			return nil, err
 		}
@@ -229,7 +294,7 @@ func (q *Queries) SoloGames(ctx context.Context, userID string) ([]SoloGame, err
 }
 
 const user = `-- name: User :one
-SELECT id, email, name, avatar, language, dice, golden, created_at, premium FROM users WHERE id = $1
+SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen FROM users WHERE id = $1
 `
 
 func (q *Queries) User(ctx context.Context, id string) (User, error) {
@@ -245,12 +310,13 @@ func (q *Queries) User(ctx context.Context, id string) (User, error) {
 		&i.Golden,
 		&i.CreatedAt,
 		&i.Premium,
+		&i.LastSeen,
 	)
 	return i, err
 }
 
 const userByEmail = `-- name: UserByEmail :one
-SELECT id, email, name, avatar, language, dice, golden, created_at, premium FROM users WHERE email = $1
+SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen FROM users WHERE email = $1
 `
 
 func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
@@ -266,6 +332,7 @@ func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
 		&i.Golden,
 		&i.CreatedAt,
 		&i.Premium,
+		&i.LastSeen,
 	)
 	return i, err
 }

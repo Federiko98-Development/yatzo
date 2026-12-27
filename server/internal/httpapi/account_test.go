@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -76,12 +77,16 @@ func TestAccounts(t *testing.T) {
 			_ = db.DeleteUser(ctx, u.ID)
 		}
 	}
+	web := t.TempDir()
+	if err := os.WriteFile(filepath.Join(web, "index.html"), []byte("the app"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	hub, mail := lobby.NewHub(db), &inbox{}
-	accounts, err := account.New(account.Options{RPID: "localhost", RPOrigins: []string{"http://localhost"}}, db, mail, hub)
+	accounts, err := account.New(account.Options{RPID: "localhost", RPOrigins: []string{"http://localhost"}, Admins: []string{"anna@example.com"}}, db, mail, hub)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(config.Config{PublicURL: "http://localhost", WebDir: t.TempDir()}, db, hub, accounts)
+	h, err := New(config.Config{PublicURL: "http://localhost", WebDir: web}, db, hub, accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,13 +158,76 @@ func TestAccounts(t *testing.T) {
 	tablet.call(200, "GET", "/api/games/"+code, "")
 
 	stranger := open()
-	login(stranger, "bruno@example.com")
+	if me := login(stranger, "bruno@example.com"); me["admin"] != false {
+		t.Errorf("anyone is an admin: %v", me)
+	}
 	stranger.call(404, "GET", "/api/games/"+code, "")
 	if len(stranger.games()) != 0 {
 		t.Error("a stranger sees the games of others")
 	}
 
+	// The crown of an admin, and the page that only admins see.
+	if me := tablet.call(200, "GET", "/api/me", ""); me["admin"] != true {
+		t.Errorf("the admin is not one: %v", me)
+	}
+	crowns := func(b *browser, code string) string {
+		member := device(b)
+		l, err := db.LoadLobby(ctx, code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return toJSON(l.View(member, func(string) bool { return true }).Players)
+	}
+	if seen := crowns(guest, code); strings.Count(seen, `"crown":true`) != 1 {
+		t.Errorf("crowns after the import: %s", seen)
+	}
+	secret := tablet.call(201, "POST", "/api/lobbies", `{"name":"Anna","options":{"joker":true}}`)["code"].(string)
+	stranger.call(200, "POST", "/api/lobbies/"+secret+"/join", `{"name":"<b>Bruno</b>","crown":true}`)
+	if seen := crowns(stranger, secret); strings.Count(seen, `"crown":true`) != 1 {
+		t.Errorf("crowns in a new lobby: %s", seen)
+	}
+	if l, err = db.LoadLobby(ctx, secret); err != nil {
+		t.Fatal(err)
+	}
+	l.Phase, l.Current = game.Playing, l.Players[0].ID
+	l.Players[0].Sheet = rules.Sheet{{Category: rules.Chance, Value: 29}}
+	if err := db.SaveLobby(ctx, l); err != nil {
+		t.Fatal(err)
+	}
+	page := func(b *browser) (string, http.Header) {
+		t.Helper()
+		res, err := b.http.Get(b.url + "/admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		data, _ := io.ReadAll(res.Body)
+		return string(data), res.Header
+	}
+	for name, b := range map[string]*browser{"guest": guest, "other account": stranger} {
+		if html, _ := page(b); html != "the app" {
+			t.Errorf("admin page for a %s: %s", name, html)
+		}
+	}
+	html, header := page(tablet)
+	for _, want := range []string{"anna@example.com", "bruno@example.com", secret, "Round 2/13", "&lt;b&gt;Bruno&lt;/b&gt;", "1 in lobby, 1 da solo", "Oggi"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("admin page without %q", want)
+		}
+	}
+	for _, no := range []string{"29", "<b>Bruno", device(tablet), "ZgotmplZ"} {
+		if strings.Contains(strings.SplitN(html, "</style>", 2)[1], no) {
+			t.Errorf("admin page shows %q", no)
+		}
+	}
+	if header.Get("Cache-Control") != "no-store" || !strings.Contains(header.Get("Content-Security-Policy"), "default-src 'none'") {
+		t.Errorf("headers of the admin page: %v", header)
+	}
+
 	tablet.call(204, "POST", "/api/auth/logout", "")
+	if html, _ := page(tablet); html != "the app" {
+		t.Error("admin page after signing out")
+	}
 	tablet.call(401, "GET", "/api/me", "")
 	if len(phone.games()) != 2 {
 		t.Error("signing out of one device must not touch the others")
@@ -168,7 +236,7 @@ func TestAccounts(t *testing.T) {
 	phone.call(204, "DELETE", "/api/me", "")
 	phone.call(401, "GET", "/api/me", "")
 	seen := toJSON(guest.call(200, "GET", "/api/games/"+code, ""))
-	if strings.Contains(seen, "Anna") || !strings.Contains(seen, "Bruno") {
+	if strings.Contains(seen, "Anna") || strings.Contains(seen, "crown") || !strings.Contains(seen, "Bruno") {
 		t.Errorf("after deleting the account: %s", seen)
 	}
 

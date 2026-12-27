@@ -24,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,6 +77,8 @@ class DiceTable(faces: List<Int> = List(DICE) { it + 1 }, held: Set<Int> = empty
 
     val over get() = roll == ROLLS
     val canHold get() = !rolling && roll in 1..<ROLLS
+    /** The dice on the table, or none before the first roll. */
+    val result get() = if (roll > 0 && !rolling) faces else emptyList()
     val yahtzee get() = !rolling && faces.distinct().size == 1
 
     fun toggle(index: Int) {
@@ -127,10 +130,7 @@ fun rememberDice(turn: Any?): DiceTable = rememberSaveable(turn, saver = DiceTab
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RollDiceButton(onClick: () -> Unit) {
-    FilledTonalButton(onClick) {
-        Icon(YatzoIcons.Die, null, Modifier.size(20.dp))
-        Text(LocalStrings.current.rollDice, Modifier.padding(start = 8.dp))
-    }
+    IconButton(onClick) { Icon(YatzoIcons.Die, LocalStrings.current.rollDice) }
 }
 
 /**

@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.intl.Locale
@@ -23,8 +24,11 @@ import it.federicoraponi.yatzo.game.ThemeChoice
 import it.federicoraponi.yatzo.lobby.ActiveLobby
 import it.federicoraponi.yatzo.lobby.LobbyApi
 import it.federicoraponi.yatzo.net.Server
+import it.federicoraponi.yatzo.net.Updater
+import it.federicoraponi.yatzo.ui.Confirm
 import it.federicoraponi.yatzo.ui.EnglishStrings
 import it.federicoraponi.yatzo.ui.GameScreen
+import it.federicoraponi.yatzo.ui.GuideScreen
 import it.federicoraponi.yatzo.ui.HistoryScreen
 import it.federicoraponi.yatzo.ui.HomeScreen
 import it.federicoraponi.yatzo.ui.ItalianStrings
@@ -37,7 +41,7 @@ import it.federicoraponi.yatzo.ui.lobby.JoinLobbyScreen
 import it.federicoraponi.yatzo.ui.lobby.LobbyScreen
 import kotlinx.coroutines.delay
 
-private enum class Screen { Home, Game, CreateLobby, JoinLobby, Lobby, Settings, Profile, History }
+private enum class Screen { Home, Game, CreateLobby, JoinLobby, Lobby, Settings, Profile, History, Guide }
 
 @Composable
 fun App(platform: Platform) {
@@ -49,9 +53,12 @@ fun App(platform: Platform) {
     val history = remember { History(server, store, games) }
     val account = remember { Account(server, platform.passkeys, store, settings, games, history) }
     val lobby = remember { ActiveLobby(store) }
+    val scope = rememberCoroutineScope()
+    val updater = remember { Updater(platform, scope) }
     var screen by rememberSaveable { mutableStateOf(if (lobby.open) Screen.Lobby else Screen.Home) }
     var invite by rememberSaveable { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(Unit) { updater.check() }
     LaunchedEffect(Unit) { account.refresh() }
     val profile = account.profile
     LaunchedEffect(profile, settings.value) {
@@ -96,13 +103,16 @@ fun App(platform: Platform) {
         YatzoTheme(dark, settings.value.activePalette) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 if (screen != Screen.Home) BackHandler(::home)
+                if (updater.asking) Confirm(strings.allowInstall, strings.goOn, { updater.answer(false) }) { updater.answer(true) }
                 AnimatedContent(screen) { target ->
                     when (target) {
                         Screen.Home -> HomeScreen(
                             games = games,
                             best = history.best,
                             settings = settings,
+                            updater = updater,
                             signedIn = profile != null,
+                            admin = profile?.admin == true,
                             lobbyCode = lobby.code,
                             onGame = { screen = Screen.Game },
                             onLobby = { lobby.code?.let(::enter) },
@@ -113,6 +123,7 @@ fun App(platform: Platform) {
                             },
                             onProfile = { screen = Screen.Profile },
                             onHistory = { screen = Screen.History },
+                            onGuide = { screen = Screen.Guide },
                             onSettings = { screen = Screen.Settings },
                         )
                         Screen.Game -> GameScreen(games, history.previousBest, settings, ::home)
@@ -129,7 +140,8 @@ fun App(platform: Platform) {
                                 onEnter = ::enter,
                             )
                         }
-                        Screen.Settings -> SettingsScreen(platform, settings, ::home)
+                        Screen.Guide -> GuideScreen(::home)
+                        Screen.Settings -> SettingsScreen(platform, updater, settings, ::home)
                         Screen.Profile -> ProfileScreen(account, settings, ::home)
                         Screen.History -> HistoryScreen(platform, history, profile != null, { screen = Screen.Profile }, ::home)
                     }

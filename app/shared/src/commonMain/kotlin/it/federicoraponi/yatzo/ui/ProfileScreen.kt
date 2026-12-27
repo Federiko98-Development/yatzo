@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.account.Account
@@ -208,6 +209,11 @@ private fun ColumnScope.SignedIn(account: Account, profile: Profile, request: Re
         }
     } else {
         BigButton(strings.addPasskey, YatzoIcons.Key, main = false, enabled = !request.running) { run(account::addPasskey) }
+    }
+    if (profile.admin) {
+        val links = LocalUriHandler.current
+        Spacer(Modifier.height(8.dp))
+        BigButton(strings.adminPage, YatzoIcons.Person, main = false) { links.openUri(account.adminUrl) }
     }
     Spacer(Modifier.height(24.dp))
     BigButton(strings.signOut, YatzoIcons.Exit, main = false, enabled = !request.running) { run(account::signOut) }

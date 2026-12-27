@@ -40,7 +40,8 @@ func (h *Hub) Result(ctx context.Context, code, user, member string) (game.View,
 
 // Claim links to an account the games played on a device as a guest.
 func (h *Hub) Claim(ctx context.Context, user, member string) error {
-	return h.each(ctx, "", member, func(l *game.Lobby) { l.Claim(user, member) })
+	admin := h.admin(ctx, user)
+	return h.each(ctx, "", member, func(l *game.Lobby) { l.Claim(user, member, admin) })
 }
 
 // Forget takes a deleted account out of every lobby.

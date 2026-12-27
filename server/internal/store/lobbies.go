@@ -58,3 +58,17 @@ func (s *Store) LobbiesOf(ctx context.Context, user, member string) ([]*game.Lob
 func (s *Store) DeleteStaleLobbies(ctx context.Context) (int64, error) {
 	return s.q.DeleteStaleLobbies(ctx)
 }
+
+func (s *Store) OpenLobbies(ctx context.Context) ([]lobby.Open, error) {
+	rows, err := s.q.OpenLobbies(ctx)
+	list := make([]lobby.Open, len(rows))
+	for i, row := range rows {
+		list[i] = lobby.Open{Lobby: row.State, UpdatedAt: row.UpdatedAt}
+	}
+	return list, err
+}
+
+func (s *Store) CountRevealed(ctx context.Context) (int, error) {
+	n, err := s.q.CountRevealed(ctx)
+	return int(n), err
+}

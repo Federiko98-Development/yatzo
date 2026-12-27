@@ -28,6 +28,7 @@ data class Profile(
     val golden: Boolean = false,
     val premium: Boolean = false,
     val passkeys: List<Passkey> = emptyList(),
+    val admin: Boolean = false,
 )
 
 @Serializable
@@ -54,6 +55,7 @@ class Account(
     /** Null for a guest. */
     val profile get() = saved.profile
     val settled get() = saved.settled
+    val adminUrl get() = "${server.baseUrl}/admin"
 
     /** The passkey prompt that follows the code is open: other questions wait. */
     var creatingPasskey by mutableStateOf(false)
