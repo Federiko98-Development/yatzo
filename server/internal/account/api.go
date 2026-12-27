@@ -93,8 +93,7 @@ func (s *Service) sendCode() gin.HandlerFunc {
 			httputil.Refuse(c, http.StatusTooManyRequests, "too_many_requests")
 			return
 		}
-		subject, text := codeMessage(body.Language, s.codes.issue(email))
-		if err := s.mail.Send(email, subject, text); err != nil {
+		if err := s.mail.Send(email, codeMessage(body.Language, s.codes.issue(email))); err != nil {
 			slog.Error("send code", "error", err)
 			httputil.Refuse(c, http.StatusBadGateway, "email_failed")
 			return

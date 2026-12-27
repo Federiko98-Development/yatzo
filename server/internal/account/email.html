@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{.Title}}</title>
+<style>
+@media (prefers-color-scheme: dark) {
+  .page { background: #1b211d !important; }
+  .card { background: #353b36 !important; }
+  .ink { color: #dfe4de !important; }
+  .soft { color: #c0c9c1 !important; }
+  .code { background: #005235 !important; color: #a7f4c9 !important; }
+}
+</style>
+</head>
+<!-- Styles stay on the elements: many mail programs drop the others. No pictures and no links. -->
+<body class="page" style="margin:0;padding:0;background:#eaefea">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eaefea">
+<tr><td align="center" style="padding:32px 16px">
+  <table class="card" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#f6fbf5;border-radius:32px;font-family:'Google Sans',Roboto,'Segoe UI',Helvetica,Arial,sans-serif">
+    <tr><td align="center" style="padding:36px 28px 0">
+      <table role="presentation" cellpadding="0" cellspacing="6" aria-hidden="true" style="background:#1c6b4a;border-radius:18px;padding:6px">
+        <tr><td width="8" height="8" style="width:8px;height:8px;border-radius:4px;background:#ffffff;font-size:0;line-height:0">&nbsp;</td><td width="8" height="8" style="width:8px;height:8px;font-size:0;line-height:0">&nbsp;</td><td width="8" height="8" style="width:8px;height:8px;border-radius:4px;background:#ffffff;font-size:0;line-height:0">&nbsp;</td></tr>
+        <tr><td width="8" height="8" style="width:8px;height:8px;font-size:0;line-height:0">&nbsp;</td><td width="8" height="8" style="width:8px;height:8px;border-radius:4px;background:#ffffff;font-size:0;line-height:0">&nbsp;</td><td width="8" height="8" style="width:8px;height:8px;font-size:0;line-height:0">&nbsp;</td></tr>
+        <tr><td width="8" height="8" style="width:8px;height:8px;border-radius:4px;background:#ffffff;font-size:0;line-height:0">&nbsp;</td><td width="8" height="8" style="width:8px;height:8px;font-size:0;line-height:0">&nbsp;</td><td width="8" height="8" style="width:8px;height:8px;border-radius:4px;background:#ffffff;font-size:0;line-height:0">&nbsp;</td></tr>
+      </table>
+    </td></tr>
+    <tr><td align="center" class="ink" style="padding:20px 28px 0;color:#171d19;font-size:28px;line-height:34px;font-weight:700">{{.Title}}</td></tr>
+    <tr><td align="center" class="ink" style="padding:10px 28px 0;color:#171d19;font-size:16px;line-height:24px">{{.Intro}}</td></tr>
+{{- if .Code}}
+    <tr><td align="center" style="padding:24px 28px 0">
+      <div class="code" style="background:#a7f4c9;color:#002113;border-radius:24px;padding:20px 8px 20px 16px;font-size:38px;line-height:44px;font-weight:700;letter-spacing:8px">{{.Code}}</div>
+    </td></tr>
+{{- end}}
+    <tr><td align="center" class="soft" style="padding:24px 28px 36px;color:#404943;font-size:14px;line-height:21px">{{.Note}}</td></tr>
+  </table>
+  <div class="soft" style="padding:16px;color:#404943;font-family:Roboto,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px">Yatzo</div>
+</td></tr>
+</table>
+</body>
+</html>

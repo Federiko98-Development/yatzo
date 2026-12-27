@@ -127,8 +127,7 @@ func (s *Service) registerFinish(c *gin.Context, user User) {
 	}
 	if s.mail != nil {
 		go func() {
-			subject, text := passkeyMessage(user.Language)
-			if err := s.mail.Send(user.Email, subject, text); err != nil {
+			if err := s.mail.Send(user.Email, passkeyMessage(user.Language)); err != nil {
 				slog.Error("passkey notice", "error", err)
 			}
 		}()

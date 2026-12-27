@@ -7,22 +7,28 @@ import (
 	"fmt"
 	"log/slog"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
+	"strings"
 	"time"
 )
 
 type Mailer interface {
-	Send(to, subject, text string) error
+	Send(to string, m Message) error
 }
+
+// Message has the same content twice, for the programs that show no HTML.
+type Message struct{ Subject, Text, HTML string }
 
 // LogMailer writes the messages in the log, for local development.
 type LogMailer struct{}
 
-func (LogMailer) Send(_, subject, _ string) error {
-	slog.Warn("email not sent: SMTP is not configured", "subject", subject)
+func (LogMailer) Send(_ string, m Message) error {
+	slog.Warn("email not sent: SMTP is not configured", "subject", m.Subject)
 	return nil
 }
 
@@ -32,7 +38,7 @@ type SMTP struct {
 	From                                 mail.Address
 }
 
-func (m SMTP) Send(to, subject, text string) error {
+func (m SMTP) Send(to string, message Message) error {
 	addr := net.JoinHostPort(m.Host, m.Port)
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	encryption := &tls.Config{ServerName: m.Host}
@@ -77,7 +83,7 @@ func (m SMTP) Send(to, subject, text string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write(m.message(to, subject, text)); err != nil {
+	if _, err := w.Write(m.encode(to, message)); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {
@@ -86,41 +92,32 @@ func (m SMTP) Send(to, subject, text string) error {
 	return c.Quit()
 }
 
-func (m SMTP) message(to, subject, text string) []byte {
+func (m SMTP) encode(to string, message Message) []byte {
+	// The domain of the sender: another one looks forged to the spam filters.
+	_, domain, _ := strings.Cut(m.From.Address, "@")
 	var b bytes.Buffer
+	parts := multipart.NewWriter(&b)
 	for _, header := range [][2]string{
 		{"From", m.From.String()},
 		{"To", "<" + to + ">"},
-		{"Subject", mime.QEncoding.Encode("utf-8", subject)},
+		{"Subject", mime.QEncoding.Encode("utf-8", message.Subject)},
 		{"Date", time.Now().Format(time.RFC1123Z)},
-		{"Message-ID", "<" + randomID() + "@" + m.Host + ">"},
+		{"Message-ID", "<" + randomID() + "@" + domain + ">"},
 		{"MIME-Version", "1.0"},
-		{"Content-Type", "text/plain; charset=utf-8"},
-		{"Content-Transfer-Encoding", "quoted-printable"},
+		{"Content-Type", "multipart/alternative; boundary=" + parts.Boundary()},
 	} {
 		fmt.Fprintf(&b, "%s: %s\r\n", header[0], header[1])
 	}
 	b.WriteString("\r\n")
-	w := quotedprintable.NewWriter(&b)
-	_, _ = w.Write([]byte(text)) // a buffer never fails
-	_ = w.Close()
+	// A buffer never fails. The last part is the one that programs prefer.
+	for _, part := range [][2]string{{"text/plain", message.Text}, {"text/html", message.HTML}} {
+		body, _ := parts.CreatePart(textproto.MIMEHeader{
+			"Content-Type": {part[0] + "; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"},
+		})
+		w := quotedprintable.NewWriter(body)
+		_, _ = w.Write([]byte(part[1]))
+		_ = w.Close()
+	}
+	_ = parts.Close()
 	return b.Bytes()
-}
-
-func codeMessage(language, code string) (subject, text string) {
-	if language == "en" {
-		return code + " is your Yatzo code",
-			"Your code to sign in to Yatzo is:\n\n" + code + "\n\nIt works once, for 10 minutes. If you did not ask for it, ignore this email.\n"
-	}
-	return code + " è il tuo codice Yatzo",
-		"Il tuo codice per accedere a Yatzo è:\n\n" + code + "\n\nVale una volta sola, per 10 minuti. Se non l'hai chiesto tu, ignora questa email.\n"
-}
-
-func passkeyMessage(language string) (subject, text string) {
-	if language == "en" {
-		return "New passkey on your Yatzo account",
-			"A passkey has been added to your Yatzo account.\n\nIf it was not you, sign in with a code by email and remove it from the profile.\n"
-	}
-	return "Nuova passkey sul tuo account Yatzo",
-		"È stata aggiunta una passkey al tuo account Yatzo.\n\nSe non la riconosci, accedi con un codice via email e rimuovila dal profilo.\n"
 }

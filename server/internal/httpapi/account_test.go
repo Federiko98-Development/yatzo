@@ -25,7 +25,7 @@ import (
 
 type inbox struct{ subject string }
 
-func (i *inbox) Send(_, subject, _ string) error { i.subject = subject; return nil }
+func (i *inbox) Send(_ string, m account.Message) error { i.subject = m.Subject; return nil }
 
 type browser struct {
 	t      *testing.T
