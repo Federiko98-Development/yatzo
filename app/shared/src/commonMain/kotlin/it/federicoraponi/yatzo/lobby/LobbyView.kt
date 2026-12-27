@@ -118,3 +118,17 @@ fun ranking(view: LobbyView): List<Ranked> {
 }
 
 data class Ranked(val position: Int, val player: LobbyPlayer, val total: Int)
+
+/** Total of a player after each round. */
+data class Progress(val player: LobbyPlayer, val totals: List<Int>)
+
+fun progress(view: LobbyView): List<Progress> = view.players.filterNot { it.removed }.map { player ->
+    val sheet = view.sheet(player)
+    Progress(player, sheet.moves.indices.map { sheet.copy(moves = sheet.moves.take(it + 1)).score.total })
+}
+
+/** Who has most points after [round], from 0. More than one when they are equal. */
+fun List<Progress>.leaders(round: Int): List<LobbyPlayer> {
+    val most = maxOfOrNull { it.totals.getOrElse(round) { 0 } }
+    return filter { it.totals.getOrNull(round) == most }.map { it.player }
+}

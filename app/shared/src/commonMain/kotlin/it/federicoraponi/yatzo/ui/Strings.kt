@@ -60,6 +60,14 @@ interface Strings {
     val colors: String
     fun name(palette: Palette): String
     val vibration: String
+    val showGrid: String
+    val showList: String
+    val shortBonus: String
+    val progress: String
+    fun ahead(names: String, total: Int): String
+    val aheadHint: String
+    val shareRanking: String
+    val shareImage: String
     fun version(name: String): String
     val checkingVersion: String
     val latestVersion: String
@@ -289,6 +297,14 @@ object ItalianStrings : Strings {
     }
 
     override val vibration = "Vibrazione"
+    override val showGrid = "Mostra come griglia"
+    override val showList = "Mostra come elenco"
+    override val shortBonus = "Bonus"
+    override val progress = "Andamento"
+    override fun ahead(names: String, total: Int) = "In testa: $names, $total"
+    override val aheadHint = "In fila, chi era in testa a ogni round"
+    override val shareRanking = "Condividi la classifica"
+    override val shareImage = "Condividi l'immagine"
     override fun version(name: String) = "Versione $name"
     override val checkingVersion = "Cerco aggiornamenti…"
     override val latestVersion = "È la più recente"
@@ -572,6 +588,14 @@ object EnglishStrings : Strings {
     }
 
     override val vibration = "Vibration"
+    override val showGrid = "Show as a grid"
+    override val showList = "Show as a list"
+    override val shortBonus = "Bonus"
+    override val progress = "How it went"
+    override fun ahead(names: String, total: Int) = "Ahead: $names, $total"
+    override val aheadHint = "In a row, who was ahead after each round"
+    override val shareRanking = "Share the ranking"
+    override val shareImage = "Share the picture"
     override fun version(name: String) = "Version $name"
     override val checkingVersion = "Looking for updates…"
     override val latestVersion = "It is the latest one"

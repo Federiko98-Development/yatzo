@@ -90,8 +90,8 @@ fun LobbyScreen(
                 fun rematch() {
                     scope.launch { request.run { onEnter(api.rematch(code)) } }
                 }
-                if (board) ScaledForDistance { RevealScreen(view, !request.running, ::rematch, ::leave) }
-                else RevealScreen(view, !request.running, ::rematch, ::leave)
+                if (board) ScaledForDistance { RevealScreen(platform, view, !request.running, ::rematch, ::leave) }
+                else RevealScreen(platform, view, !request.running, ::rematch, ::leave)
             }
             board -> Board(view, qr, onBack)
             view.phase == Phase.Waiting -> WaitingRoom(platform, view, qr, settings, client::send, onBack, ::leave)

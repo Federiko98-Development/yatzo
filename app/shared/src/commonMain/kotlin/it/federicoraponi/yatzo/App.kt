@@ -28,6 +28,7 @@ import it.federicoraponi.yatzo.ui.GameScreen
 import it.federicoraponi.yatzo.ui.HistoryScreen
 import it.federicoraponi.yatzo.ui.HomeScreen
 import it.federicoraponi.yatzo.ui.ItalianStrings
+import it.federicoraponi.yatzo.ui.LocalGridSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.ProfileScreen
 import it.federicoraponi.yatzo.ui.SettingsScreen
@@ -91,7 +92,7 @@ fun App(platform: Platform) {
         screen = Screen.Lobby
     }
 
-    CompositionLocalProvider(LocalStrings provides strings) {
+    CompositionLocalProvider(LocalStrings provides strings, LocalGridSheet provides settings.value.grid) {
         YatzoTheme(dark, settings.value.activePalette) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 if (screen != Screen.Home) BackHandler(::home)
@@ -130,7 +131,7 @@ fun App(platform: Platform) {
                         }
                         Screen.Settings -> SettingsScreen(platform, settings, ::home)
                         Screen.Profile -> ProfileScreen(account, settings, ::home)
-                        Screen.History -> HistoryScreen(history, profile != null, { screen = Screen.Profile }, ::home)
+                        Screen.History -> HistoryScreen(platform, history, profile != null, { screen = Screen.Profile }, ::home)
                     }
                 }
             }

@@ -94,22 +94,26 @@ fun GameScreen(games: GuestGames, previousBest: Int?, settings: SettingsStore, o
                     .widthIn(max = if (wide) 960.dp else ContentWidth)
                     .padding(horizontal = 16.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     BackButton(onBack)
+                    Spacer(Modifier.weight(1f))
+                    GridButton(settings, wide)
                     if (settings.value.hasDice && !sheet.score.complete) RollDiceButton { rolling = true }
                 }
                 val score = sheet.score
                 val best = previousBest ?: 0
-                TotalCard(
+                SheetView(
                     sheet,
+                    wide,
                     note = when {
                         !score.complete -> null
                         score.total > best -> strings.newRecord
                         else -> strings.record(best)
                     },
                     secret = !score.complete,
+                    onPick = { editing = it },
+                    onFix = { fixing = it },
                 )
-                Sections(sheet, wide, onPick = { editing = it }, onFix = { fixing = it })
                 if (!score.complete) {
                     TextButton(
                         { ending = true },

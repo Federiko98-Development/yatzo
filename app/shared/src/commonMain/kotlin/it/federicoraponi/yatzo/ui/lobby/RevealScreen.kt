@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.TurningShape
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
@@ -37,21 +38,25 @@ import it.federicoraponi.yatzo.ui.Contests
 import it.federicoraponi.yatzo.ui.FullSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.Page
+import it.federicoraponi.yatzo.ui.Place
+import it.federicoraponi.yatzo.ui.ProgressChart
 import it.federicoraponi.yatzo.ui.RankItem
-import it.federicoraponi.yatzo.ui.Sections
-import it.federicoraponi.yatzo.ui.TotalCard
+import it.federicoraponi.yatzo.ui.ShareRanking
+import it.federicoraponi.yatzo.ui.SheetView
+import kotlin.time.Clock
 import kotlinx.coroutines.delay
 
 /** Ranking from the last place to the first, then the full sheets. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun RevealScreen(view: LobbyView, ready: Boolean, onRematch: () -> Unit, onDone: () -> Unit) {
+internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, onRematch: () -> Unit, onDone: () -> Unit) {
     val strings = LocalStrings.current
     val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
     val ranked = remember(view.players) { ranking(view) }
     val places = ranked.map { it.position }.distinct().sorted()
     var revealed by rememberSaveable { mutableIntStateOf(0) } // places shown so far, from the last one
+    var sharing by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf<LobbyPlayer?>(null) }
     LaunchedEffect(Unit) {
         while (revealed < places.size) {
@@ -97,6 +102,9 @@ internal fun RevealScreen(view: LobbyView, ready: Boolean, onRematch: () -> Unit
             }
         }
         if (complete) {
+            Spacer(Modifier.height(8.dp))
+            BigButton(strings.shareRanking, YatzoIcons.Share, main = false) { sharing = true }
+            ProgressChart(view, view.mine.singleOrNull()?.id ?: ranked.firstOrNull()?.player?.id)
             Contests(view)
             Spacer(Modifier.height(24.dp))
             BigButton(
@@ -114,8 +122,11 @@ internal fun RevealScreen(view: LobbyView, ready: Boolean, onRematch: () -> Unit
         FullSheet({ reading = null }) {
             val sheet = view.sheet(player)
             Text(strings.seeSheet(player.name), style = MaterialTheme.typography.headlineSmallEmphasized)
-            TotalCard(sheet)
-            Column { Sections(sheet, wide = false, onPick = null) }
+            SheetView(sheet)
         }
+    }
+    if (sharing) {
+        val places = ranked.map { Place(it.position, it.player.avatar, it.player.name, it.total) }
+        ShareRanking(platform, places, remember { Clock.System.now().toEpochMilliseconds() }) { sharing = false }
     }
 }

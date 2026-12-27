@@ -18,6 +18,8 @@ data class Settings(
     val language: LanguageChoice = LanguageChoice.System,
     val palette: Palette = Palette.Mint,
     val vibration: Boolean = true,
+    /** The sheet as a grid of two columns instead of a list. */
+    val grid: Boolean = false,
     /** Name and avatar used in the last lobby. */
     val name: String = "",
     val avatar: Int = 0,

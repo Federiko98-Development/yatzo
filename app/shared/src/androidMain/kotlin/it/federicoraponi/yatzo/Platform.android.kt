@@ -1,17 +1,23 @@
 package it.federicoraponi.yatzo
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.security.KeyStore
 import java.text.DateFormat
 import java.util.Date
@@ -21,6 +27,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 class AndroidLocalStore(context: Context) : LocalStore {
     private val preferences = context.getSharedPreferences("yatzo", Context.MODE_PRIVATE)
@@ -76,6 +83,12 @@ class KeystoreStore(context: Context) : LocalStore {
     }
 }
 
+/** Pictures drawn by the graphics card must be copied before they can be read. */
+actual fun ImageBitmap.toPng(): ByteArray = ByteArrayOutputStream().use { out ->
+    asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).compress(Bitmap.CompressFormat.PNG, 100, out)
+    out.toByteArray()
+}
+
 actual fun formatDate(millis: Long, language: String): String =
     DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.forLanguageTag(language)).format(Date(millis))
 
@@ -95,6 +108,19 @@ abstract class AndroidPlatform(private val activity: Activity, baseUrl: String) 
 
     override fun share(text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        activity.startActivity(Intent.createChooser(send, null))
+    }
+
+    /** Other apps can read only this file, and only when it is shared with them. */
+    override fun shareImage(png: ByteArray, name: String) {
+        val file = File(activity.cacheDir, "shared").apply { mkdirs() }.resolve(name)
+        file.writeBytes(png)
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.share", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("image/png")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri) // the preview of the share menu reads it too
         activity.startActivity(Intent.createChooser(send, null))
     }
 }

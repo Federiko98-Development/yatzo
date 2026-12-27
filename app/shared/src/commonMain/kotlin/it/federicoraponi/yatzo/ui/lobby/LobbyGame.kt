@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -53,6 +54,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -68,6 +71,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
@@ -89,15 +93,16 @@ import it.federicoraponi.yatzo.ui.Confirm
 import it.federicoraponi.yatzo.ui.ContentWidth
 import it.federicoraponi.yatzo.ui.FixSheet
 import it.federicoraponi.yatzo.ui.FullSheet
+import it.federicoraponi.yatzo.ui.GridButton
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.RollDiceButton
 import it.federicoraponi.yatzo.ui.ScoreSheet
 import it.federicoraponi.yatzo.ui.SecretDice
-import it.federicoraponi.yatzo.ui.Sections
-import it.federicoraponi.yatzo.ui.TotalCard
+import it.federicoraponi.yatzo.ui.SheetView
 import it.federicoraponi.yatzo.ui.cheerFor
 import it.federicoraponi.yatzo.ui.rememberDice
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** How long the toast with someone else's move stays, unless accessibility settings ask for more. */
 private const val TOAST_TIME = 5_000L
@@ -138,6 +143,10 @@ internal fun LobbyGame(
     var seenTurn by remember { mutableIntStateOf(view.turn) }
     var correction by remember { mutableStateOf(false) }
     val accessibility = LocalAccessibilityManager.current
+    suspend fun toastTime() = delay(
+        accessibility?.calculateRecommendedTimeoutMillis(TOAST_TIME, containsText = true, containsControls = true)
+            ?: TOAST_TIME,
+    )
     LaunchedEffect(view.last?.version) {
         toast = false
         val last = view.last ?: return@LaunchedEffect
@@ -147,20 +156,34 @@ internal fun LobbyGame(
         seenTurn = view.turn
         if (last.canCorrect) return@LaunchedEffect // it was made here
         toast = true
-        delay(
-            accessibility?.calculateRecommendedTimeoutMillis(TOAST_TIME, containsText = true, containsControls = true)
-                ?: TOAST_TIME,
-        )
+        toastTime()
         toast = false
     }
     // The game stops for a contest: show why, wherever the sheet was.
     LaunchedEffect(view.contest != null) {
         if (view.contest != null) scroll.animateScrollTo(0)
     }
+    // The page stays where it is. When the screen opens it is at the top, with the turn in view: no toast.
+    val firstTurn = remember { view.turn }
+    var turnToast by remember { mutableStateOf(false) }
+    var turnText by remember { mutableStateOf("") }
     LaunchedEffect(view.turn, myTurn) {
-        if (myTurn) {
-            scroll.animateScrollTo(0)
-            if (settings.value.vibration) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        turnToast = false
+        if (!myTurn) return@LaunchedEffect
+        if (settings.value.vibration) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (view.turn == firstTurn) return@LaunchedEffect
+        turnText = if (mine.size == 1) strings.yourTurn else strings.turnOf(current.name)
+        turnToast = true
+        toastTime()
+        turnToast = false
+    }
+    val scope = rememberCoroutineScope()
+    // The card of the turn changes height: below it the page must not jump.
+    val keepSheetStill = remember {
+        var height = 0
+        { size: IntSize ->
+            if (height > 0 && scroll.value > size.height) scroll.dispatchRawDelta((size.height - height).toFloat())
+            height = size.height
         }
     }
 
@@ -196,15 +219,18 @@ internal fun LobbyGame(
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                     )
+                    if (mine.isNotEmpty()) GridButton(settings, wide)
                     if (settings.value.hasDice && view.phase == Phase.Playing && mine.isNotEmpty()) {
                         RollDiceButton { rolling = true }
                     }
                 }
                 PlayerStrip(view, onReview = { reviewing = true }) { managing = true }
-                if (view.phase == Phase.Playing) {
-                    TurnCard(view, connected, { standingIn = true }) { send(LobbyAction("skip", turn = view.turn)) }
-                } else {
-                    FinishedCard(view, connected) { send(LobbyAction("reveal")) }
+                Box(Modifier.onSizeChanged(keepSheetStill)) {
+                    if (view.phase == Phase.Playing) {
+                        TurnCard(view, connected, { standingIn = true }) { send(LobbyAction("skip", turn = view.turn)) }
+                    } else {
+                        FinishedCard(view, connected) { send(LobbyAction("reveal")) }
+                    }
                 }
                 AnimatedVisibility(view.contest != null) {
                     ContestCard(view, connected, send) { correcting = true }
@@ -213,13 +239,11 @@ internal fun LobbyGame(
                 val shown = mine.find { it.id == openSheet }
                 if (shown != null) {
                     val sheet = view.sheet(shown)
-                    Column {
-                        TotalCard(sheet, note = shown.name.takeIf { mine.size > 1 }, secret = true)
-                        val pick: ((Category) -> Unit)? =
-                            if (canScore && shown.id == view.current) ({ editing = it }) else null
-                        val canFix = connected && view.contest == null
-                        Sections(sheet, wide, pick, onFix = if (canFix) ({ fixing = it }) else null)
-                    }
+                    val pick: ((Category) -> Unit)? =
+                        if (canScore && shown.id == view.current) ({ editing = it }) else null
+                    val fix: ((Category) -> Unit)? =
+                        if (connected && view.contest == null) ({ fixing = it }) else null
+                    SheetView(sheet, wide, note = shown.name.takeIf { mine.size > 1 }, secret = true, pick, fix)
                     if (mine.size > 1) {
                         TextButton({ openSheet = null }, Modifier.align(Alignment.CenterHorizontally)) {
                             Text(strings.hideSheet)
@@ -232,10 +256,13 @@ internal fun LobbyGame(
             }
         }
         if (rolling) SecretDice(dice, settings) { rolling = false }
-        MoveToast(
-            view, toast && view.contest == null, correction, connected, send,
-            Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp),
-        ) { toast = false }
+        Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 12.dp)) {
+            TurnToast(turnText, view.turn, turnToast && view.contest == null, { turnToast = false }) {
+                turnToast = false
+                scope.launch { scroll.animateScrollTo(0) }
+            }
+            MoveToast(view, toast && view.contest == null, correction, connected, send) { toast = false }
+        }
         CheerOverlay(cheer) { cheer = null }
     }
 
@@ -406,7 +433,63 @@ private fun FinishedCard(view: LobbyView, connected: Boolean, onReveal: () -> Un
     }
 }
 
-/** Someone else's move, for a moment, over the bottom of the screen. A swipe takes it away. */
+/** A message for a moment over the bottom of the screen. A swipe takes it away. A new [id] is a new message. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Toast(
+    shown: Boolean,
+    id: Int,
+    color: Color,
+    content: Color,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    row: @Composable RowScope.() -> Unit,
+) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        shown,
+        Modifier.widthIn(max = ContentWidth),
+        enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.fastEffectsSpec()),
+        exit = slideOutVertically(motion.fastSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec()),
+    ) {
+        key(id) {
+            SwipeToDismissBox(
+                rememberSwipeToDismissBoxState(),
+                backgroundContent = {},
+                Modifier.padding(bottom = 12.dp),
+                onDismiss = { onDismiss() },
+            ) {
+                Surface(
+                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = color,
+                    contentColor = content,
+                    shadowElevation = 6.dp,
+                ) {
+                    Row(
+                        modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = row,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** It is the turn of someone on this phone. A tap goes to the top of the page. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TurnToast(text: String, turn: Int, shown: Boolean, onDismiss: () -> Unit, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Toast(shown, turn, colors.tertiaryContainer, colors.onTertiaryContainer, onDismiss, Modifier.clickable(onClick = onClick)) {
+        Icon(YatzoIcons.Die, null)
+        Text(text, style = MaterialTheme.typography.titleLargeEmphasized)
+    }
+}
+
+/** Someone else's move. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MoveToast(
@@ -415,46 +498,22 @@ private fun MoveToast(
     correction: Boolean,
     connected: Boolean,
     send: (LobbyAction) -> Boolean,
-    modifier: Modifier,
     onDismiss: () -> Unit,
 ) {
     val strings = LocalStrings.current
-    val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
-    AnimatedVisibility(
-        shown,
-        modifier.widthIn(max = ContentWidth),
-        enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.fastEffectsSpec()),
-        exit = slideOutVertically(motion.fastSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec()),
-    ) {
-        val last = view.last ?: return@AnimatedVisibility
-        val player = view.player(last.player) ?: return@AnimatedVisibility
-        key(last.version) {
-            SwipeToDismissBox(rememberSwipeToDismissBoxState(), backgroundContent = {}, onDismiss = { onDismiss() }) {
-                Surface(
-                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = colors.inverseSurface,
-                    shadowElevation = 6.dp,
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Avatar(player.avatar, player.name)
-                        MoveText(player.name, last, Modifier.weight(1f), correction)
-                        Text("${last.move.value}", style = MaterialTheme.typography.headlineMediumEmphasized)
-                        if (last.canContest) {
-                            TextButton(
-                                { send(LobbyAction("contest", version = last.version)) },
-                                enabled = connected,
-                                colors = ButtonDefaults.textButtonColors(contentColor = colors.inversePrimary),
-                            ) { Text(strings.contest) }
-                        }
-                    }
-                }
-            }
+    val last = view.last ?: return
+    val player = view.player(last.player) ?: return
+    Toast(shown, last.version, colors.inverseSurface, colors.inverseOnSurface, onDismiss) {
+        Avatar(player.avatar, player.name)
+        MoveText(player.name, last, Modifier.weight(1f), correction)
+        Text("${last.move.value}", style = MaterialTheme.typography.headlineMediumEmphasized)
+        if (last.canContest) {
+            TextButton(
+                { send(LobbyAction("contest", version = last.version)) },
+                enabled = connected,
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.inversePrimary),
+            ) { Text(strings.contest) }
         }
     }
 }

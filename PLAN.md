@@ -47,10 +47,11 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 - **Partita:**
   - In alto: di chi è il turno e a che round si è.
   - Al centro: la tua scheda, sempre consultabile.
+  - La scheda si vede come elenco o come griglia a due colonne, che sta in una schermata; la scelta resta. Con testi molto grandi c'è solo l'elenco.
   - Per qualche secondo, in basso: toast con l'ultima giocata e "Contesta"; si toglie trascinandolo. Dopo, la giocata si riapre toccando il suo giocatore.
 - **Inserimento:** tocchi una casella e si apre un pannello con pulsanti grandi. Serie alta: sei valori possibili. Full, scale, Yahtzee: punteggio pieno o 0. Tris, Poker, Chance: griglia 5–30. Segnare 0 richiede conferma.
-- **Avviso di giocata:** a tutto schermo per circa 4 secondi, con nome, casella e punteggio. Si chiude con un tocco. Se tocca a te non copre l'inserimento, ma diventa un banner.
-- **Rivelazione:** dall'ultimo al primo posto, poi schede complete, statistiche della partita e "Rivincita".
+- **Avvisi:** la giocata degli altri e "Tocca a te!" appaiono in basso per circa 5 secondi e si tolgono scorrendo. La pagina non si muove; un tocco sull'avviso del turno riporta in cima.
+- **Rivelazione:** dall'ultimo al primo posto, poi schede complete, grafico dell'andamento con chi era in testa a ogni round, immagine della classifica da condividere e "Rivincita". Grafico e immagine ci sono anche nello storico.
 - **Storico e statistiche:** partite, media, record, percentuale Yahtzee e bonus alto, vittorie (solo lobby).
 - **Profilo e impostazioni:** account, passkey, lingua, tema, colori dinamici, vibrazione, suoni, riduzione animazioni, elimina account.
 
@@ -245,7 +246,6 @@ Consigliate, poco lavoro (**le includerei**):
 
 Più avanti:
 - Notifiche push "Tocca a te" a telefono bloccato (richiede Firebase o simili).
-- Immagine della classifica finale da condividere.
 - Gruppi fissi di amici con classifica stagionale.
 - Partite a tre colonne (Triple Yahtzee), squadre.
 - Play Store e iOS. Prima andrebbe verificata la disponibilità del nome "Yatzo", vicino a "Yahtzee", marchio Hasbro.

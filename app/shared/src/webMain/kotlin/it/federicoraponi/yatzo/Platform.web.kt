@@ -6,8 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
+import kotlin.io.encoding.Base64
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.js
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 
 // Storage throws when the browser blocks it: the game still works, unsaved.
 private fun readLocal(key: String): String? =
@@ -52,6 +57,25 @@ private fun shareText(text: String) {
     js("{ if (navigator.share) navigator.share({ url: text }).catch(function () {}); else navigator.clipboard.writeText(text); }")
 }
 
+private fun shareFile(base64: String, name: String) {
+    js("""{
+        const bytes = Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
+        const file = new File([bytes], name, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file] }).catch(function () {});
+        } else {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(file);
+            link.download = name;
+            link.click();
+            setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
+        }
+    }""")
+}
+
+actual fun ImageBitmap.toPng(): ByteArray =
+    Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes
+
 private fun localDate(millis: Double, language: String): String =
     js("new Date(millis).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' })")
 
@@ -70,6 +94,8 @@ class WebPlatform : Platform(pageOrigin(), WebPasskeyClient(), WebLocalStore()) 
     override suspend fun scanCode(): String? = null
 
     override fun share(text: String) = shareText(text)
+
+    override fun shareImage(png: ByteArray, name: String) = shareFile(Base64.encode(png), name)
 }
 
 /** One page listener for the whole session. The last handler is the screen on top: it gets the back button. */

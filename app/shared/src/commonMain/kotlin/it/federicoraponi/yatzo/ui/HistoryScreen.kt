@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.account.History
 import it.federicoraponi.yatzo.account.PlayedGame
 import it.federicoraponi.yatzo.account.Stats
@@ -40,7 +41,7 @@ private const val PAGE = 30
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun HistoryScreen(history: History, signedIn: Boolean, onProfile: () -> Unit, onBack: () -> Unit) {
+fun HistoryScreen(platform: Platform, history: History, signedIn: Boolean, onProfile: () -> Unit, onBack: () -> Unit) {
     val strings = LocalStrings.current
     val games = history.all
     val summary = remember(games) { stats(games) }
@@ -71,7 +72,7 @@ fun HistoryScreen(history: History, signedIn: Boolean, onProfile: () -> Unit, on
             BigButton(strings.signIn, YatzoIcons.Person, main = false, onClick = onProfile)
         }
     }
-    reading?.let { game -> GameDetail(history, game) { reading = null } }
+    reading?.let { game -> GameDetail(platform, history, game) { reading = null } }
 }
 
 @Composable
@@ -141,10 +142,11 @@ private fun GameItem(game: PlayedGame, index: Int, count: Int, onClick: () -> Un
 
 /** Ranking and sheets. Those of the others come from the server. */
 @Composable
-private fun GameDetail(history: History, game: PlayedGame, onDismiss: () -> Unit) {
+private fun GameDetail(platform: Platform, history: History, game: PlayedGame, onDismiss: () -> Unit) {
     val strings = LocalStrings.current
     var view by remember { mutableStateOf<LobbyView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var sharing by remember { mutableStateOf(false) }
     val ranked = remember { game.results.sortedByDescending { it.total } }
     var chosen by remember { mutableIntStateOf(ranked.indexOfFirst { it.me }) }
     LaunchedEffect(Unit) {
@@ -163,17 +165,24 @@ private fun GameDetail(history: History, game: PlayedGame, onDismiss: () -> Unit
                 }
             }
         }
+        if (ranked.size > 1) BigButton(strings.shareRanking, YatzoIcons.Share, main = false) { sharing = true }
         val result = ranked.getOrNull(chosen)
         val sheet = if (result == null || result.me) game.sheet else {
             // Names are unique in a lobby.
             view?.let { seen -> seen.players.find { it.name == result.name && !it.removed }?.let(seen::sheet) }
         }
         if (sheet != null) {
-            TotalCard(sheet, note = result?.let { strings.nameOrDeleted(it.name) })
-            Column { Sections(sheet, wide = false, onPick = null) }
+            SheetView(sheet, note = result?.let { strings.nameOrDeleted(it.name) })
         } else {
             ErrorText(error)
         }
-        view?.let { Contests(it) }
+        view?.let { seen ->
+            ProgressChart(seen, seen.players.find { it.name == result?.name && !it.removed }?.id)
+            Contests(seen)
+        }
+    }
+    if (sharing) {
+        val places = ranked.map { Place(game.position(it), it.avatar, it.name, it.total) }
+        ShareRanking(platform, places, game.finishedAt) { sharing = false }
     }
 }

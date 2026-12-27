@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
 
 /** Small texts kept on the device. */
 interface LocalStore {
@@ -34,9 +35,14 @@ abstract class Platform(val baseUrl: String, val passkeys: PasskeyClient, val st
     /** Opens the share menu, or copies the text where there is none. */
     abstract fun share(text: String)
 
+    /** Opens the share menu for a PNG picture, or downloads it where there is none. */
+    abstract fun shareImage(png: ByteArray, name: String)
+
     /** Matches the system bars to the theme in use. */
     open fun onDarkTheme(dark: Boolean) {}
 }
+
+expect fun ImageBitmap.toPng(): ByteArray
 
 /** A date such as "25 dic 2026" in the time zone of the device. */
 expect fun formatDate(millis: Long, language: String): String
