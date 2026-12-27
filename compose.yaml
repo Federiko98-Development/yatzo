@@ -1,8 +1,8 @@
-# Production stack for Portainer. The pipeline replaces ghcr.io/federiko98-development/yatzo:0356f24786a78dcc3c5d80c1037e062e0ad18ff6 and
+# Production stack for Portainer. The pipeline replaces ghcr.io/federiko98-development/yatzo:f1692a6402fd44a661b98741ba50f6ff3377dee4 and
 # publishes this file on the "deploy" branch, which Portainer follows.
 services:
   app:
-    image: ghcr.io/federiko98-development/yatzo:0356f24786a78dcc3c5d80c1037e062e0ad18ff6
+    image: ghcr.io/federiko98-development/yatzo:f1692a6402fd44a661b98741ba50f6ff3377dee4
     restart: unless-stopped
     ports:
       - "${YATZO_PORT:-8020}:8080"
@@ -10,6 +10,7 @@ services:
       YATZO_PUBLIC_URL: ${YATZO_PUBLIC_URL:-https://yatzo.federicoraponi.it}
       YATZO_DATABASE_URL: "host=db user=yatzo password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD} dbname=yatzo sslmode=disable"
       YATZO_ANDROID_CERT_SHA256: ${YATZO_ANDROID_CERT_SHA256:-}
+      YATZO_ADMIN_EMAILS: ${YATZO_ADMIN_EMAILS:-}
       # Mail server for the sign-in codes: without it nobody can create an account.
       YATZO_SMTP_HOST: ${YATZO_SMTP_HOST:-}
       YATZO_SMTP_PORT: ${YATZO_SMTP_PORT:-587}
