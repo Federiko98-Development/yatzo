@@ -277,7 +277,7 @@ func TestClaimForgetFollow(t *testing.T) {
 	if err := next.Follow(l, "anna"); err != nil || next.PlayerOf("u1", "") == nil || !next.IsMember("anna") {
 		t.Errorf("follow: %v %+v", err, next)
 	}
-	if err := next.Follow(l, "nobody"); err != ErrNotMember {
+	if err := next.Follow(l, "nobody"); !errors.Is(err, ErrNotMember) {
 		t.Errorf("a stranger followed: %v", err)
 	}
 	l.Forget("u1")

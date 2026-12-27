@@ -1,0 +1,33 @@
+version: "2"
+linters:
+  # On top of the standard ones: errcheck, govet, ineffassign, staticcheck, unused.
+  enable:
+    - bodyclose
+    - copyloopvar
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - modernize
+    - nilerr
+    - unconvert
+    - unparam
+    - wastedassign
+  settings:
+    errcheck:
+      exclude-functions: # closing twice, or a connection that is already gone
+        - (*github.com/coder/websocket.Conn).CloseNow
+        - (*github.com/jackc/pgx/v5.Conn).Close
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      - path: _test\.go
+        linters: [bodyclose, gosec, unparam]
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/Federiko98-Development/yatzo

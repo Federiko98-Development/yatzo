@@ -124,7 +124,7 @@ yatzo/
 | Kotlin | 2.5.0 |
 | Ktor client | 3.6.3 |
 | AndroidX Credentials | 1.6.0 |
-| Gin / GORM | 1.12.0 / 1.31.2 |
+| Gin / pgx / sqlc | 1.12.0 / 5.14.1 / 1.32.0 |
 | go-webauthn / coder/websocket | 0.18.2 / 1.8.17 |
 | AGP / Gradle | 9.5.3 / 9.9.4, combinazione con Kotlin 2.5.0 da confermare in fase 0 |
 

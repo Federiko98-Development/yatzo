@@ -4,71 +4,57 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"time"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/game"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
+	"github.com/Federiko98-Development/yatzo/server/internal/store/db"
 )
 
-type lobbyRow struct {
-	Code      string `gorm:"primaryKey"`
-	Phase     game.Phase
-	State     string `gorm:"type:jsonb"`
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-func (lobbyRow) TableName() string { return "lobbies" }
-
-func toRow(l *game.Lobby) (lobbyRow, error) {
-	state, err := json.Marshal(l)
-	return lobbyRow{Code: l.Code, Phase: l.Phase, State: string(state), CreatedAt: l.CreatedAt}, err
-}
+const uniqueViolation = "23505"
 
 func (s *Store) CreateLobby(ctx context.Context, l *game.Lobby) error {
-	row, err := toRow(l)
-	if err != nil {
-		return err
-	}
-	err = s.db.WithContext(ctx).Create(&row).Error
-	if errors.Is(err, gorm.ErrDuplicatedKey) {
+	err := s.q.CreateLobby(ctx, db.CreateLobbyParams{Code: l.Code, Phase: l.Phase, State: l, CreatedAt: l.CreatedAt})
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
 		return lobby.ErrCodeTaken
 	}
 	return err
 }
 
 func (s *Store) SaveLobby(ctx context.Context, l *game.Lobby) error {
-	row, err := toRow(l)
-	if err != nil {
-		return err
-	}
-	res := s.db.WithContext(ctx).Model(&row).Select("phase", "state", "updated_at").Updates(&row)
-	if res.Error == nil && res.RowsAffected == 0 {
+	n, err := s.q.SaveLobby(ctx, db.SaveLobbyParams{Code: l.Code, Phase: l.Phase, State: l})
+	if err == nil && n == 0 {
 		return lobby.ErrNotFound
 	}
-	return res.Error
+	return err
 }
 
 func (s *Store) LoadLobby(ctx context.Context, code string) (*game.Lobby, error) {
-	var row lobbyRow
-	err := s.db.WithContext(ctx).First(&row, "code = ?", code).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	l, err := s.q.LoadLobby(ctx, code)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, lobby.ErrNotFound
 	}
+	return l, err
+}
+
+// LobbiesOf finds the lobbies with a player of the account, or of the device
+// when user is empty.
+func (s *Store) LobbiesOf(ctx context.Context, user, member string) ([]*game.Lobby, error) {
+	key, value := "user", user
+	if user == "" {
+		key, value = "owner", member
+	}
+	player, err := json.Marshal([]map[string]string{{key: value}})
 	if err != nil {
 		return nil, err
 	}
-	var l game.Lobby
-	return &l, json.Unmarshal([]byte(row.State), &l)
+	return s.q.LobbiesWithPlayer(ctx, player)
 }
 
 // DeleteStaleLobbies removes lobbies never started and games left halfway.
 // Games that reached the ranking are kept.
 func (s *Store) DeleteStaleLobbies(ctx context.Context) (int64, error) {
-	res := s.db.WithContext(ctx).Exec(`DELETE FROM lobbies
-		WHERE (phase = 'waiting' AND updated_at < now() - interval '24 hours')
-		   OR (phase IN ('playing', 'finished') AND updated_at < now() - interval '7 days')`)
-	return res.RowsAffected, res.Error
+	return s.q.DeleteStaleLobbies(ctx)
 }

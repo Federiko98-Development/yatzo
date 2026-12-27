@@ -87,7 +87,7 @@ func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code, user string,
 		ctx, cancel := context.WithTimeout(req.Context(), writeTimeout)
 		defer cancel()
 		_ = ws.Write(ctx, websocket.MessageText, data)
-		ws.Close(websocket.StatusPolicyViolation, code)
+		_ = ws.Close(websocket.StatusPolicyViolation, code)
 	}
 
 	helloCtx, done := context.WithTimeout(req.Context(), helloTimeout)
@@ -177,8 +177,7 @@ func (r *room) claimable(user, member string) bool {
 }
 
 func errorCode(err error) string {
-	var refusal game.Error
-	if errors.As(err, &refusal) {
+	if refusal, ok := errors.AsType[game.Error](err); ok {
 		return string(refusal)
 	}
 	slog.Error("lobby action", "error", err)

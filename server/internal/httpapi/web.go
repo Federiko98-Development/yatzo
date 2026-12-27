@@ -78,7 +78,7 @@ func webApp(dir string) gin.HandlerFunc {
 
 // serveFile avoids http.ServeFile, which redirects /index.html to /.
 func serveFile(c *gin.Context, file string) {
-	f, err := os.Open(file)
+	f, err := os.Open(file) //nolint:gosec // webApp cleans the path
 	if err != nil {
 		c.Status(http.StatusNotFound)
 		return

@@ -170,7 +170,7 @@ You need JDK 21, Go 1.27, the Android SDK and, for the database tests, Docker.
 | Folder | Content |
 |---|---|
 | `app/` | Kotlin Multiplatform and Compose: `designsystem`, `shared`, `androidApp`, `webApp` |
-| `server/` | Go with Gin and GORM: serves the website, the API and the WebSocket |
+| `server/` | Go with Gin and PostgreSQL: serves the website, the API and the WebSocket |
 | `rules-tests/` | Test cases of the rules, run by both Kotlin and Go |
 | `selfhost/` | Stack for your own server |
 | `deploy/` | Stack of yatzo.federicoraponi.it |
@@ -188,7 +188,12 @@ You need JDK 21, Go 1.27, the Android SDK and, for the database tests, Docker.
 # Tests. The database ones run only with YATZO_TEST_DATABASE_URL.
 (cd server && go test ./...)
 (cd app && ./gradlew :shared:testAndroidHostTest)
+
+# Linter of the server, as in the CI
+(cd server && docker run --rm -v "$PWD:/src" -w /src golangci/golangci-lint:v2.16.0 golangci-lint run)
 ```
+
+The queries are in `server/internal/store/queries` and [sqlc](https://sqlc.dev) turns them into Go code. After changing one, or a migration, run the command at the top of `server/sqlc.yaml`.
 
 The design is described in [PLAN.md](PLAN.md) (in Italian).
 

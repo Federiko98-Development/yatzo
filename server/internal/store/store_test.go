@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
@@ -14,16 +13,8 @@ import (
 
 // Needs an empty PostgreSQL in YATZO_TEST_DATABASE_URL.
 func TestLobbies(t *testing.T) {
-	dsn := os.Getenv("YATZO_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("YATZO_TEST_DATABASE_URL is not set")
-	}
 	ctx := context.Background()
-	s, err := Open(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
+	s, dsn := open(t)
 	again, err := Open(ctx, dsn) // migrations already applied
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +45,7 @@ func TestLobbies(t *testing.T) {
 		t.Errorf("fresh lobby deleted: %d %v", n, err)
 	}
 	// Only this one: other packages test on the same database meanwhile.
-	s.db.Exec("UPDATE lobbies SET updated_at = now() - interval '8 days' WHERE code = 'ABC234'")
+	run(t, dsn, "UPDATE lobbies SET updated_at = now() - interval '8 days' WHERE code = 'ABC234'")
 	if n, err := s.DeleteStaleLobbies(ctx); n != 1 || err != nil {
 		t.Errorf("stale lobby kept: %d %v", n, err)
 	}

@@ -40,8 +40,12 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - run: test -z "$(gofmt -l .)"
-      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@v10
+        with:
+          version: v2.16.0
+          working-directory: server
+      - name: Check that the generated queries are up to date
+        run: docker run --rm -v "$PWD:/src:ro" -w /src sqlc/sqlc:1.32.0 diff
       - run: go test -race ./...
 
   android:

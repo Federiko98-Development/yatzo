@@ -81,7 +81,7 @@ func Load(version string) (Config, error) {
 		c.SMTPFrom = *from
 	}
 
-	for _, raw := range strings.Split(os.Getenv("YATZO_ANDROID_CERT_SHA256"), ",") {
+	for raw := range strings.SplitSeq(os.Getenv("YATZO_ANDROID_CERT_SHA256"), ",") {
 		raw = strings.TrimSpace(raw)
 		if raw == "" {
 			continue

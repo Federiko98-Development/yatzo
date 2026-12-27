@@ -70,7 +70,7 @@ func TestAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(db.Close)
 	for _, email := range []string{"anna@example.com", "bruno@example.com"} { // left by an earlier run
 		if u, err := db.UserByEmail(ctx, email, "it"); err == nil {
 			_ = db.DeleteUser(ctx, u.ID)

@@ -179,8 +179,7 @@ func (s *Service) loginFinish(c *gin.Context) {
 }
 
 func refusePasskey(c *gin.Context, err error) {
-	var detail *protocol.Error
-	if errors.As(err, &detail) {
+	if detail, ok := errors.AsType[*protocol.Error](err); ok {
 		slog.Warn("passkey refused", "error", detail.Details, "info", detail.DevInfo)
 	}
 	_ = c.Error(err)

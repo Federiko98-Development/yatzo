@@ -21,6 +21,7 @@ import (
 
 var ErrNotFound = errors.New("account data not found")
 
+// The fields of User, Passkey and SoloGame follow the columns of their tables: package store converts them.
 type User struct {
 	ID        string
 	Email     string
@@ -29,14 +30,14 @@ type User struct {
 	Language  string
 	Dice      bool
 	Golden    bool
-	Premium   bool
 	CreatedAt time.Time
+	Premium   bool
 }
 
 type Passkey struct {
 	ID         string // base64url of the credential ID
 	UserID     string
-	Credential webauthn.Credential `gorm:"serializer:json"`
+	Credential webauthn.Credential
 	CreatedAt  time.Time
 }
 
@@ -49,7 +50,7 @@ type Sheet struct {
 type SoloGame struct {
 	UserID     string `json:"-"`
 	FinishedAt int64  `json:"finishedAt"`
-	Sheet      Sheet  `json:"sheet" gorm:"serializer:json"`
+	Sheet      Sheet  `json:"sheet"`
 }
 
 // Store keeps the accounts. What is missing gives ErrNotFound.

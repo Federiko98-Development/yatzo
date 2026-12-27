@@ -1,46 +1,48 @@
 package store
 
 import (
+	"context"
 	"embed"
 	"fmt"
 	"io/fs"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
 // migrate runs, in name order, the files that this database has not seen yet.
-func migrate(db *gorm.DB) error {
+func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	files, err := fs.Glob(migrations, "migrations/*.sql") // sorted
 	if err != nil {
 		return err
 	}
-	return db.Transaction(func(tx *gorm.DB) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		// Only one server at a time may migrate.
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(7246901)").Error; err != nil {
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(7246901)"); err != nil {
 			return err
 		}
-		if err := tx.Exec("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())").Error; err != nil {
+		if _, err := tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"); err != nil {
 			return err
 		}
 		for _, file := range files {
-			var done int64
-			if err := tx.Table("schema_migrations").Where("name = ?", file).Count(&done).Error; err != nil {
+			var done bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM schema_migrations WHERE name = $1)", file).Scan(&done); err != nil {
 				return err
 			}
-			if done > 0 {
+			if done {
 				continue
 			}
 			sql, err := migrations.ReadFile(file)
 			if err != nil {
 				return err
 			}
-			if err := tx.Exec(string(sql)).Error; err != nil {
+			if _, err := tx.Exec(ctx, string(sql)); err != nil {
 				return fmt.Errorf("%s: %w", file, err)
 			}
-			if err := tx.Exec("INSERT INTO schema_migrations (name) VALUES (?)", file).Error; err != nil {
+			if _, err := tx.Exec(ctx, "INSERT INTO schema_migrations (name) VALUES ($1)", file); err != nil {
 				return err
 			}
 		}
