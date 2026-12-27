@@ -21,6 +21,7 @@ type Store interface {
 	SaveLobby(context.Context, *game.Lobby) error
 	LoadLobby(context.Context, string) (*game.Lobby, error) // ErrNotFound
 	DeleteStaleLobbies(context.Context) (int64, error)
+	DeleteOpenLobby(ctx context.Context, code string) error // ErrNotFound also when it is revealed
 	// LobbiesOf finds those with a player of the account, or of the device when user is empty.
 	LobbiesOf(ctx context.Context, user, member string) ([]*game.Lobby, error)
 	// OpenLobbies are the games not revealed yet, the last used first.
@@ -113,4 +114,18 @@ func (s *MemoryStore) CountRevealed(ctx context.Context) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.lobbies) - len(open), err
+}
+
+func (s *MemoryStore) DeleteOpenLobby(ctx context.Context, code string) error {
+	l, err := s.LoadLobby(ctx, code)
+	if err != nil {
+		return err
+	}
+	if l.Phase == game.Revealed {
+		return ErrNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.lobbies, code)
+	return nil
 }

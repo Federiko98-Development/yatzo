@@ -53,7 +53,7 @@ Stato: **approvato** il 25 dicembre 2026. Fatte le fasi da 0 a 4; resta la 5.
 - **"Dove lo segno?":** inserisci i cinque dadi e vedi quanto valgono in ogni casella libera, dal valore più alto; un tocco segna. In lobby si può spegnere dalle opzioni.
 - **"Come si segna":** guida con un esempio a dadi per casella e i casi particolari. Si apre dalla home, dalla sala d'attesa e dalla partita, dove dice anche quali regole sono attive.
 - **Aggiornamento dell'app Android:** all'avvio cerca su GitHub una versione più recente. Un avviso nella home, che si può chiudere, la scarica e apre l'installazione di Android.
-- **Pagina admin (`/admin`):** di sola lettura, per gli account in `YATZO_ADMIN_EMAILS`. Iscritti con ultimo giorno di accesso, partite, lobby aperte, mai i punteggi in corso. Agli altri l'indirizzo apre l'app. Gli admin portano una corona, assegnata dal server.
+- **Pagina admin (`/admin`):** per gli account in `YATZO_ADMIN_EMAILS`. Iscritti con ultimo giorno di accesso, partite, lobby aperte, mai i punteggi in corso. Una lobby aperta si può chiudere: finisce per tutti. Agli altri l'indirizzo apre l'app. Gli admin portano una corona, assegnata dal server.
 - **Avvisi:** la giocata degli altri e "Tocca a te!" appaiono in basso per circa 5 secondi e si tolgono scorrendo. La pagina non si muove; un tocco sull'avviso del turno riporta in cima.
 - **Rivelazione:** dall'ultimo al primo posto, poi schede complete, grafico dell'andamento con chi era in testa a ogni round, immagine della classifica da condividere e "Rivincita". Grafico e immagine ci sono anche nello storico.
 - **Storico e statistiche:** partite, media, record, percentuale Yahtzee e bonus alto, vittorie (solo lobby).

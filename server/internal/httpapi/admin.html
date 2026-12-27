@@ -6,9 +6,9 @@
 <meta name="color-scheme" content="light dark">
 <title>Yatzo · {{.T.title}}</title>
 <style>
-:root { --bg: #eaefea; --card: #f6fbf5; --ink: #171d19; --soft: #404943; --main: #1c6b4a; --tint: #a7f4c9; --on-tint: #002113; --line: #dce5dd; }
+:root { --bg: #eaefea; --card: #f6fbf5; --ink: #171d19; --soft: #404943; --main: #1c6b4a; --tint: #a7f4c9; --on-tint: #002113; --line: #dce5dd; --danger: #ba1a1a; --on-danger: #fff; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #1b211d; --card: #353b36; --ink: #dfe4de; --soft: #c0c9c1; --main: #8bd8ae; --tint: #005235; --on-tint: #a7f4c9; --line: #4a514b; }
+  :root { --bg: #1b211d; --card: #353b36; --ink: #dfe4de; --soft: #c0c9c1; --main: #8bd8ae; --tint: #005235; --on-tint: #a7f4c9; --line: #4a514b; --danger: #ffb4ab; --on-danger: #690005; }
 }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 1rem/1.45 system-ui, sans-serif; padding: 16px; }
@@ -34,6 +34,10 @@ dl.sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1f
 .dot.on { background: var(--main); border-color: var(--main); }
 .soft, .note { color: var(--soft); font-size: .9rem; overflow-wrap: anywhere; }
 .note { margin: 10px 4px 0; }
+details { margin-top: 8px; }
+summary { color: var(--danger); font-weight: 600; cursor: pointer; padding: 10px 0; }
+button { background: var(--danger); color: var(--on-danger); border: 0; border-radius: 24px; padding: 12px 18px; font: inherit; font-weight: 600; cursor: pointer; margin-top: 10px; }
+summary:focus-visible, button:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
 .crown { width: 1em; height: 1em; vertical-align: -.1em; fill: #c98a12; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border-radius: 20px; overflow: hidden; }
 th, td { text-align: left; padding: 12px 16px; vertical-align: top; }
@@ -72,6 +76,10 @@ td { border-top: 1px solid var(--line); }
   <p class="soft">{{if .Current}}{{$d.T.round}} {{.Round}}/13 · {{$d.T.turnOf}} {{.Current}} · {{end}}{{$d.Ago .UpdatedAt}}</p>
   <ul>{{range .Players}}<li><span class="dot{{if .Online}} on{{end}}" role="img" aria-label="{{if .Online}}{{$d.T.online}}{{else}}{{$d.T.offline}}{{end}}"></span>{{or .Name $d.T.noName}}{{if .Crown}} {{template "crown"}}{{end}}</li>{{end}}</ul>
   {{if .Spectators}}<p class="soft">{{$d.T.spectators}}: {{.Spectators}}</p>{{end}}
+  <details><summary>{{$d.T.close}}</summary>
+    <p class="soft">{{$d.T.closeHint}}</p>
+    <form method="post" action="/admin/lobbies/{{.Code}}/close"><button aria-label="{{$d.T.closeYes}}: {{.Code}}">{{$d.T.closeYes}}</button></form>
+  </details>
 </li>{{end}}
 </ul>
 <p class="note">{{.T.secret}}</p>{{else}}<p class="note">{{.T.noOpen}}</p>{{end}}

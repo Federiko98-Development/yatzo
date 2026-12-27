@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	_ "embed"
+	"errors"
 	"html/template"
 	"log/slog"
 	"net/http"
@@ -69,7 +70,7 @@ func daysBetween(from, to time.Time) int {
 	return int(day(to).Sub(day(from)).Hours() / 24)
 }
 
-// adminPage is read only. For anyone but an admin the address is like any
+// adminPage is for the admins. For anyone but an admin the address is like any
 // other unknown one, which opens the app.
 func adminPage(accounts *account.Service, lobbies *lobby.Hub, version string, app gin.HandlerFunc) gin.HandlerFunc {
 	page := template.Must(template.New("admin").Parse(adminHTML))
@@ -97,8 +98,25 @@ func adminPage(accounts *account.Service, lobbies *lobby.Hub, version string, ap
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Robots-Tag", "noindex")
 		// No scripts at all: the names are written by the players.
-		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		c.Data(http.StatusOK, "text/html; charset=utf-8", html.Bytes())
+	}
+}
+
+// closeLobby ends a game in progress. The session cookie never comes from other sites.
+func closeLobby(accounts *account.Service, lobbies *lobby.Hub, app gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if _, ok := accounts.Admin(c.Request); !ok {
+			app(c)
+			return
+		}
+		// Not found: it has just ended, and the page will show it.
+		if err := lobbies.Close(c.Request.Context(), c.Param("code")); err != nil && !errors.Is(err, lobby.ErrNotFound) {
+			slog.Error("close lobby", "error", err)
+			c.String(http.StatusInternalServerError, "server error")
+			return
+		}
+		c.Redirect(http.StatusSeeOther, "/admin")
 	}
 }
 
@@ -135,7 +153,8 @@ var adminTexts = map[string]map[string]string{
 		"lobbies": "Partite in lobby", "solo": "Partite da soli",
 		"open": "Lobby aperte", "noOpen": "Nessuna lobby aperta.", "round": "Round", "turnOf": "tocca a",
 		"waiting": "In attesa", "playing": "In corso", "finished": "Da rivelare", "spectators": "Spettatori",
-		"online": "collegato", "offline": "non collegato", "secret": "I punteggi restano segreti anche qui.",
+		"online": "collegato", "offline": "non collegato", "close": "Chiudi partita", "closeHint": "Finisce per tutti e i punti segnati si perdono.", "closeYes": "Sì, chiudi",
+		"secret":  "I punteggi restano segreti anche qui.",
 		"players": "Giocatori", "noPlayers": "Nessun iscritto.", "seen": "Ultimo accesso", "since": "Iscritto il", "games": "Partite",
 		"inLobby": "in lobby", "alone": "da solo", "passkeys": "Passkey", "noName": "Senza nome",
 		"note":  "L'ultimo accesso è il giorno in cui la persona ha aperto l'app con il suo account. Chi gioca senza account compare solo nelle lobby.",
@@ -147,7 +166,8 @@ var adminTexts = map[string]map[string]string{
 		"lobbies": "Lobby games", "solo": "Solo games",
 		"open": "Open lobbies", "noOpen": "No open lobbies.", "round": "Round", "turnOf": "turn of",
 		"waiting": "Waiting", "playing": "Playing", "finished": "To reveal", "spectators": "Spectators",
-		"online": "online", "offline": "offline", "secret": "Scores stay secret here too.",
+		"online": "online", "offline": "offline", "close": "Close game", "closeHint": "It ends for everyone and the scores are lost.", "closeYes": "Yes, close it",
+		"secret":  "Scores stay secret here too.",
 		"players": "Players", "noPlayers": "No accounts.", "seen": "Last seen", "since": "Joined", "games": "Games",
 		"inLobby": "in lobbies", "alone": "alone", "passkeys": "Passkeys", "noName": "No name",
 		"note":  "Last seen is the day the person opened the app with their account. Who plays without one appears only in the lobbies.",

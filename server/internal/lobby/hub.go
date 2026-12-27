@@ -97,6 +97,7 @@ type room struct {
 	since      map[string]time.Time // connected members, from when
 	hostLostAt time.Time            // zero while the host is connected
 	hostTimer  *time.Timer
+	closed     bool // by an admin: it is no longer in the store
 }
 
 // acquire returns the room of a lobby, loading it when needed. Callers must
@@ -113,6 +114,10 @@ func (h *Hub) acquire(ctx context.Context, code string) (*room, error) {
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.closed {
+		h.release(r)
+		return nil, ErrNotFound
+	}
 	if r.state == nil {
 		state, err := h.store.LoadLobby(ctx, code)
 		if err != nil {
@@ -141,6 +146,9 @@ func (r *room) change(fn func(*game.Lobby) error) error {
 }
 
 func (r *room) changeLocked(fn func(*game.Lobby) error) error {
+	if r.closed {
+		return ErrNotFound
+	}
 	next, err := clone(r.state)
 	if err != nil {
 		return err
@@ -192,6 +200,9 @@ func (r *room) broadcast() {
 func (r *room) connect(c *conn) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.closed {
+		return errClosed
+	}
 	if !r.state.IsMember(c.member) {
 		return game.ErrNotMember
 	}
@@ -223,6 +234,9 @@ func (r *room) disconnect(c *conn) {
 
 // watchHost starts or stops the countdown that replaces an absent host.
 func (r *room) watchHost() {
+	if r.closed {
+		return
+	}
 	if r.online(r.state.Host) {
 		r.hostLostAt = time.Time{}
 		if r.hostTimer != nil {

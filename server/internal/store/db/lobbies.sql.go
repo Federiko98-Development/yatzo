@@ -44,6 +44,18 @@ func (q *Queries) CreateLobby(ctx context.Context, arg CreateLobbyParams) error 
 	return err
 }
 
+const deleteOpenLobby = `-- name: DeleteOpenLobby :execrows
+DELETE FROM lobbies WHERE code = $1 AND phase <> 'revealed'
+`
+
+func (q *Queries) DeleteOpenLobby(ctx context.Context, code string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOpenLobby, code)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteStaleLobbies = `-- name: DeleteStaleLobbies :execrows
 DELETE FROM lobbies
 WHERE (phase = 'waiting' AND updated_at < now() - interval '24 hours')

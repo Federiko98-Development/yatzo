@@ -224,6 +224,17 @@ func TestAccounts(t *testing.T) {
 		t.Errorf("headers of the admin page: %v", header)
 	}
 
+	// Only admins close a game, and never one that is over.
+	closing := "/admin/lobbies/" + secret + "/close"
+	guest.call(404, "POST", closing, "")
+	stranger.call(404, "POST", closing, "")
+	stranger.call(200, "GET", "/api/lobbies/"+secret, "")
+	tablet.call(200, "POST", closing, "") // back to the page
+	stranger.call(404, "GET", "/api/lobbies/"+secret, "")
+	tablet.call(200, "POST", closing, "")
+	tablet.call(200, "POST", "/admin/lobbies/"+code+"/close", "")
+	tablet.call(200, "GET", "/api/games/"+code, "")
+
 	tablet.call(204, "POST", "/api/auth/logout", "")
 	if html, _ := page(tablet); html != "the app" {
 		t.Error("admin page after signing out")

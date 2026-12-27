@@ -72,3 +72,11 @@ func (s *Store) CountRevealed(ctx context.Context) (int, error) {
 	n, err := s.q.CountRevealed(ctx)
 	return int(n), err
 }
+
+func (s *Store) DeleteOpenLobby(ctx context.Context, code string) error {
+	n, err := s.q.DeleteOpenLobby(ctx, code)
+	if err == nil && n == 0 {
+		return lobby.ErrNotFound
+	}
+	return err
+}

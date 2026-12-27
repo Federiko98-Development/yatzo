@@ -106,7 +106,7 @@ Run `docker compose up -d` again after every change to `.env`.
 
 ### 4. See who plays (optional)
 
-Set `YATZO_ADMIN_EMAILS` to the address of your account, or to more than one separated by commas. Then sign in and open `/admin` on your domain: accounts with the last day they were seen, games played and open lobbies. Scores in progress stay secret there too. Admins wear a crown that everyone in the lobby can see.
+Set `YATZO_ADMIN_EMAILS` to the address of your account, or to more than one separated by commas. Then sign in and open `/admin` on your domain: accounts with the last day they were seen, games played and open lobbies. Scores in progress stay secret there too. An open lobby can be closed for everyone. Admins wear a crown that everyone in the lobby can see.
 
 ### Update
 

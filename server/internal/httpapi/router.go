@@ -46,6 +46,7 @@ func New(cfg config.Config, db Pinger, lobbies *lobby.Hub, accounts *account.Ser
 
 	app := webApp(cfg.WebDir)
 	r.GET("/admin", adminPage(accounts, lobbies, cfg.Version, app))
+	r.POST("/admin/lobbies/:code/close", closeLobby(accounts, lobbies, app))
 	r.NoRoute(app)
 	// Other sites cannot use the session of a browser.
 	return http.NewCrossOriginProtection().Handler(r), nil

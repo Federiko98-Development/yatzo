@@ -20,3 +20,6 @@ SELECT state, updated_at FROM lobbies WHERE phase <> 'revealed' ORDER BY updated
 
 -- name: CountRevealed :one
 SELECT count(*) FROM lobbies WHERE phase = 'revealed';
+
+-- name: DeleteOpenLobby :execrows
+DELETE FROM lobbies WHERE code = $1 AND phase <> 'revealed';

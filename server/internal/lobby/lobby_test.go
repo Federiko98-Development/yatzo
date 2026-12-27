@@ -3,6 +3,7 @@ package lobby
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ type fixture struct {
 	*testing.T
 	url string
 	ctx context.Context
+	hub *Hub
 }
 
 func newFixture(t *testing.T, store Store, grace time.Duration) (fixture, *httptest.Server) {
@@ -32,7 +34,7 @@ func newFixture(t *testing.T, store Store, grace time.Duration) (fixture, *httpt
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	t.Cleanup(cancel)
-	return fixture{t, srv.URL, ctx}, srv
+	return fixture{t, srv.URL, ctx, hub}, srv
 }
 
 func token(name string) string { return strings.Repeat(string("0123456789abcdef"[name[0]%16]), 64) }
@@ -181,6 +183,30 @@ func TestAccess(t *testing.T) {
 	}
 	if last != 429 {
 		t.Errorf("guessing codes: got %d, want 429", last)
+	}
+}
+
+func TestClose(t *testing.T) {
+	store := NewMemoryStore()
+	f, _ := newFixture(t, store, time.Minute)
+	code := f.create("anna")
+	f.join(code, "bruno")
+	anna := f.dial(code, "anna")
+	anna.until("online", func(m message) bool { return len(m.Players) == 2 })
+	if err := f.hub.Close(f.ctx, code); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := anna.ws.Read(f.ctx); err == nil {
+		t.Error("still connected to a closed lobby")
+	}
+	f.dial(code, "anna").until("refusal", func(m message) bool { return m.Error == "not_found" })
+	if err := f.hub.Close(f.ctx, code); !errors.Is(err, ErrNotFound) {
+		t.Errorf("closed twice: %v", err)
+	}
+	f.hub.mu.Lock()
+	defer f.hub.mu.Unlock()
+	if len(f.hub.rooms) > 1 { // the last connection may still be leaving
+		t.Errorf("rooms left in memory: %d", len(f.hub.rooms))
 	}
 }
 

@@ -80,7 +80,7 @@ fun LobbyScreen(
             refusal != null -> AlertDialog(
                 onDismissRequest = onLeft,
                 confirmButton = { TextButton(onLeft) { Text(strings.done) } },
-                text = { Text(strings.error(refusal)) },
+                text = { Text(if (view != null && refusal == "not_found") strings.lobbyClosed else strings.error(refusal)) },
             )
             view == null -> {
                 Box(Modifier.safeDrawingPadding().padding(16.dp)) { BackButton(onBack) }

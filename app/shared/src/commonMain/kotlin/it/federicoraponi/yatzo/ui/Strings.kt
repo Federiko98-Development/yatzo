@@ -34,6 +34,7 @@ interface Strings {
     val onlyJokerBoxes: String
 
     val adminPage: String
+    val lobbyClosed: String
     val guide: String
     val guideTurn: String
     val upperGuide: String
@@ -288,6 +289,7 @@ object ItalianStrings : Strings {
     override val onlyJokerBoxes = "Hai fatto un altro Yahtzee: le regole permettono solo queste caselle."
 
     override val adminPage = "Pagina admin"
+    override val lobbyClosed = "Questa partita è stata chiusa."
     override val guide = "Come si segna"
     override val guideTurn = "Al tuo turno tiri i dadi fino a tre volte, tenendo ogni volta quelli che vuoi. Poi segni una casella. " +
         "Ogni casella si usa una volta sola: dopo 13 turni vince chi ha più punti."
@@ -611,6 +613,7 @@ object EnglishStrings : Strings {
     override val onlyJokerBoxes = "You rolled another Yahtzee: the rules allow only these boxes."
 
     override val adminPage = "Admin page"
+    override val lobbyClosed = "This game has been closed."
     override val guide = "How to score"
     override val guideTurn = "On your turn you roll the dice up to three times, keeping the ones you like. Then you score one box. " +
         "Each box is used only once: after 13 turns the highest total wins."

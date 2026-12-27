@@ -51,6 +51,31 @@ func (h *Hub) Summaries(ctx context.Context) ([]Summary, error) {
 
 func (h *Hub) CountRevealed(ctx context.Context) (int, error) { return h.store.CountRevealed(ctx) }
 
+// errClosed has the code that the devices get when they come back too.
+const errClosed game.Error = "not_found"
+
+// Close ends for everyone a game not revealed yet. Its scores are lost.
+func (h *Hub) Close(ctx context.Context, code string) error {
+	r, err := h.acquire(ctx, normalize(code))
+	if err != nil {
+		return err
+	}
+	defer h.release(r)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := h.store.DeleteOpenLobby(ctx, r.code); err != nil {
+		return err
+	}
+	r.closed = true
+	if r.hostTimer != nil {
+		r.hostTimer.Stop()
+	}
+	for c := range r.conns {
+		c.cancel() // the device connects again and learns that the lobby is gone
+	}
+	return nil
+}
+
 // onlineIn tells who is connected to a lobby now.
 func (h *Hub) onlineIn(code string) func(member string) bool {
 	h.mu.Lock()
