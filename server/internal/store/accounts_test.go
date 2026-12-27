@@ -65,7 +65,7 @@ func TestUsers(t *testing.T) {
 	if again, err := s.UserByEmail(ctx, "carla@example.com", "it"); err != nil || again != u {
 		t.Errorf("same address: %+v, %v", again, err)
 	}
-	u.Name, u.Avatar, u.Language, u.Dice, u.Golden, u.Premium = "Carla", 7, "it", true, true, true
+	u.Name, u.Avatar, u.Language, u.Dice, u.Golden, u.Premium, u.DiceSets = "Carla", 7, "it", true, true, true, 5
 	if err := s.SaveUser(ctx, u); err != nil {
 		t.Fatal(err)
 	}

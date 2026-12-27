@@ -143,6 +143,10 @@ func TestAccounts(t *testing.T) {
 	if me = phone.call(200, "PATCH", "/api/me", `{"golden":false}`); me["golden"] != true || me["premium"] != true || me["dice"] != true || me["name"] != "Anna" {
 		t.Errorf("the gold must stay: %v", me)
 	}
+	phone.call(200, "PATCH", "/api/me", `{"diceSets":1}`)
+	if me = phone.call(200, "PATCH", "/api/me", `{"diceSets":12}`); me["diceSets"] != 5.0 {
+		t.Errorf("won dice must add up, without unknown ones: %v", me)
+	}
 
 	solo := `{"finishedAt":1700000000000,"sheet":{"options":{"joker":true,"yahtzeeBonus":true},"moves":[` + fullSheet + `]}}`
 	phone.call(400, "POST", "/api/games/import", `{"games":[`+strings.Replace(solo, `"value":25`, `"value":26`, 1)+`]}`)

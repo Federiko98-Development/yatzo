@@ -5,10 +5,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +19,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -25,6 +29,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,19 +45,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.BackHandler
 import it.federicoraponi.yatzo.designsystem.Confetti
-import it.federicoraponi.yatzo.designsystem.DicePips
+import it.federicoraponi.yatzo.designsystem.DiceSet
 import it.federicoraponi.yatzo.designsystem.GoldInk
 import it.federicoraponi.yatzo.designsystem.Palette
+import it.federicoraponi.yatzo.designsystem.SetDie
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.designsystem.goldPlate
 import it.federicoraponi.yatzo.game.SettingsStore
@@ -61,6 +69,8 @@ import kotlinx.coroutines.launch
 
 private const val DICE = 5
 private const val ROLLS = 3
+
+private fun longestRun(faces: List<Int>) = faces.maxOf { first -> generateSequence(first) { it + 1 }.takeWhile { it in faces }.count() }
 
 /** Five dice and the rolls of one turn. It outlives the screen, so closing it to check the sheet loses nothing. */
 class DiceTable(faces: List<Int> = List(DICE) { it + 1 }, held: Set<Int> = emptySet(), roll: Int = 0) {
@@ -80,6 +90,15 @@ class DiceTable(faces: List<Int> = List(DICE) { it + 1 }, held: Set<Int> = empty
     /** The dice on the table, or none before the first roll. */
     val result get() = if (roll > 0 && !rolling) faces else emptyList()
     val yahtzee get() = !rolling && faces.distinct().size == 1
+    /** The dice won by these faces, the rarest only. */
+    val prize get() = when {
+        rolling || roll == 0 -> null
+        faces.distinct().size == 1 -> DiceSet.Gold
+        longestRun(faces) == 5 -> DiceSet.Night
+        longestRun(faces) == 4 -> DiceSet.Rainbow
+        faces.groupingBy { it }.eachCount().values.sorted() == listOf(2, 3) -> DiceSet.TwoTone
+        else -> null
+    }
 
     fun toggle(index: Int) {
         held = if (index in held) held - index else held + index
@@ -135,7 +154,7 @@ fun RollDiceButton(onClick: () -> Unit) {
 
 /**
  * Five dice to roll. In a game the user still writes the score. From the [home] turns never end
- * and a Yahtzee wins the gold theme, except the [sure] one that opens them the first time.
+ * and the best rolls win something, except the [sure] one that opens them the first time.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -145,7 +164,7 @@ fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false,
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var burst by remember { mutableIntStateOf(0) }
-    var won by rememberSaveable { mutableStateOf(false) }
+    var won by rememberSaveable { mutableStateOf<DiceSet?>(null) }
 
     suspend fun tumble(action: suspend () -> Unit) {
         action()
@@ -155,9 +174,11 @@ fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false,
 
     suspend fun roll() {
         tumble(table::rollNext)
-        if (home && table.yahtzee && !settings.value.premium) {
-            settings.update { copy(premium = true) }
-            won = true
+        val prize = table.prize
+        if (home && prize != null && prize !in settings.value.diceSets) {
+            settings.update { if (prize == DiceSet.Gold) copy(premium = true) else copy(wonDice = wonDice or prize.bit) }
+            won = prize
+            if (!table.yahtzee) burst++
         }
     }
 
@@ -183,7 +204,7 @@ fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false,
                     maxItemsInEachRow = 3,
                 ) {
                     table.faces.forEachIndexed { index, face ->
-                        Die(face, index in table.held, table.canHold, table.spins) { table.toggle(index) }
+                        Die(settings.value.activeDice, index, face, index in table.held, table.canHold, table.spins) { table.toggle(index) }
                     }
                 }
                 Text(
@@ -200,7 +221,13 @@ fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false,
                         enabled = !table.rolling && (table.over || table.held.size < DICE),
                     ) { scope.launch { roll() } }
                 }
-                if (won) GoldPrize(settings)
+                when (val prize = won) {
+                    null -> {}
+                    DiceSet.Gold -> GoldPrize(settings)
+                    else -> DicePrize(prize, settings)
+                }
+                // Not a word about the dice still to win.
+                if (settings.value.diceSets.size > 1) DicePicker(settings)
             }
             FilledTonalIconButton(onClose, Modifier.align(Alignment.TopEnd).padding(12.dp)) {
                 Icon(YatzoIcons.Close, strings.back)
@@ -233,6 +260,47 @@ private fun GoldPrize(settings: SettingsStore) {
                 colors = ButtonDefaults.buttonColors(GoldInk, Color.White),
             ) { Text(strings.useGold) }
         }
+        if (settings.value.activeDice != DiceSet.Gold) {
+            Button(
+                { settings.update { copy(dice = DiceSet.Gold) } },
+                colors = ButtonDefaults.buttonColors(GoldInk, Color.White),
+            ) { Text(strings.useDice) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DicePrize(prize: DiceSet, settings: SettingsStore) {
+    val strings = LocalStrings.current
+    Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceBright) {
+        Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+            Text(strings.diceWon(prize), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLargeEmphasized)
+            if (settings.value.activeDice != prize) {
+                Button({ settings.update { copy(dice = prize) } }) { Text(strings.useDice) }
+            }
+        }
+    }
+}
+
+/** One die for each set won. */
+@Composable
+private fun DicePicker(settings: SettingsStore) {
+    val strings = LocalStrings.current
+    val ring = LocalContentColor.current
+    Row(Modifier.selectableGroup(), Arrangement.spacedBy(4.dp)) {
+        settings.value.diceSets.forEach { set ->
+            val selected = set == settings.value.activeDice
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(MaterialTheme.shapes.large)
+                    .selectable(selected, role = Role.RadioButton) { settings.update { copy(dice = set) } }
+                    .border(3.dp, if (selected) ring else Color.Transparent, MaterialTheme.shapes.large)
+                    .semantics { contentDescription = strings.name(set) },
+                contentAlignment = Alignment.Center,
+            ) { SetDie(set, 0, 5, 38.dp) }
+        }
     }
 }
 
@@ -244,12 +312,11 @@ private fun YahtzeeTitle(visible: Boolean) {
     }
 }
 
-/** [spins] grows at every roll; a held die stays still. */
+/** [spins] grows at every roll; a held die stays still and wears a ring. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Die(face: Int, held: Boolean, enabled: Boolean, spins: Int, onClick: () -> Unit) {
+private fun Die(set: DiceSet, index: Int, face: Int, held: Boolean, enabled: Boolean, spins: Int, onClick: () -> Unit) {
     val strings = LocalStrings.current
-    val colors = MaterialTheme.colorScheme
     var turns by remember { mutableIntStateOf(spins) }
     var here by remember { mutableStateOf(false) }
     LaunchedEffect(spins) {
@@ -258,24 +325,24 @@ private fun Die(face: Int, held: Boolean, enabled: Boolean, spins: Int, onClick:
     }
     val motion = MaterialTheme.motionScheme
     val angle by animateFloatAsState(turns * 360f, motion.slowSpatialSpec())
-    val scale by animateFloatAsState(if (!here) 0f else if (held) 0.9f else 1f, motion.slowSpatialSpec())
+    val scale by animateFloatAsState(if (!here) 0f else if (held) 0.8f else 1f, motion.slowSpatialSpec())
     val shape = MaterialTheme.shapes.extraLarge
-    Surface(
-        onClick,
+    Box(
         Modifier
             .size(88.dp)
-            .graphicsLayer {
+            .clip(shape)
+            .clickable(enabled, onClick = onClick)
+            .border(4.dp, if (held) LocalContentColor.current else Color.Transparent, shape)
+            .semantics { contentDescription = strings.die(face, held) },
+        contentAlignment = Alignment.Center,
+    ) {
+        SetDie(
+            set, index, face, 88.dp,
+            Modifier.graphicsLayer {
                 rotationZ = angle
                 scaleX = scale
                 scaleY = scale
-            }
-            .border(4.dp, if (held) colors.tertiary else colors.surfaceBright, shape)
-            .semantics { contentDescription = strings.die(face, held) },
-        enabled = enabled,
-        shape = shape,
-        color = if (held) colors.tertiaryContainer else colors.surfaceBright,
-        contentColor = if (held) colors.onTertiaryContainer else colors.onSurface,
-    ) {
-        Box(contentAlignment = Alignment.Center) { DicePips(face, 48.dp) }
+            },
+        )
     }
 }

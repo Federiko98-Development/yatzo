@@ -38,6 +38,7 @@ func (s *Store) User(ctx context.Context, id string) (account.User, error) {
 func (s *Store) SaveUser(ctx context.Context, u account.User) error {
 	return s.q.SaveUser(ctx, db.SaveUserParams{
 		ID: u.ID, Name: u.Name, Avatar: u.Avatar, Language: u.Language, Dice: u.Dice, Golden: u.Golden, Premium: u.Premium,
+		DiceSets: u.DiceSets,
 	})
 }
 

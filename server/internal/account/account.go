@@ -34,6 +34,7 @@ type User struct {
 	CreatedAt time.Time
 	Premium   bool
 	LastSeen  *time.Time // the day, nil when it was before they were kept
+	DiceSets  int        // one bit for each look of the dice
 }
 
 // Player is an account as the admin page shows it.

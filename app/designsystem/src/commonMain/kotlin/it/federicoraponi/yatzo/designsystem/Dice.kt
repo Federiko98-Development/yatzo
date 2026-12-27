@@ -47,12 +47,19 @@ private val pips = listOf(
 
 /** The pips of a die, without the die itself. */
 @Composable
-fun DicePips(face: Int, size: Dp, modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
+fun DicePips(
+    face: Int,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    color: Color = LocalContentColor.current,
+    engraved: Boolean = false,
+) {
     Canvas(modifier.size(size)) {
         val radius = this.size.minDimension * 0.12f
         val step = (this.size.minDimension - 2 * radius) / 2
         for ((column, row) in pips[face - 1]) {
-            drawCircle(color, radius, Offset(radius + column * step, radius + row * step))
+            val center = Offset(radius + column * step, radius + row * step)
+            if (engraved) engravedPip(center, radius) else drawCircle(color, radius, center)
         }
     }
 }

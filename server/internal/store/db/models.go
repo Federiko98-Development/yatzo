@@ -50,4 +50,5 @@ type User struct {
 	CreatedAt time.Time
 	Premium   bool
 	LastSeen  *time.Time
+	DiceSets  int
 }

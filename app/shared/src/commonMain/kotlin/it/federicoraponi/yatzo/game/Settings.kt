@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import it.federicoraponi.yatzo.LocalStore
+import it.federicoraponi.yatzo.designsystem.DiceSet
 import it.federicoraponi.yatzo.designsystem.Palette
 import it.federicoraponi.yatzo.rules.GameOptions
 import kotlinx.serialization.Serializable
@@ -29,12 +30,25 @@ data class Settings(
     val golden: Boolean = false,
     /** A Yahtzee with the dice of the home has won [Palette.Gold]. */
     val premium: Boolean = false,
+    /** Dice won with the ones of the home, as the sum of their [DiceSet.bit]. */
+    val wonDice: Int = 0,
+    val dice: DiceSet = DiceSet.Classic,
     /** Newer version whose notice has been closed. */
     val skippedVersion: String = "",
     /** Rules chosen for the last game, proposed again for the next one. */
     val rules: GameOptions = GameOptions.NewGame,
 ) {
     val hasDice get() = golden || logoTaps >= DICE_TAPS
+
+    /** The dice to choose from. */
+    val diceSets get() = DiceSet.entries.filter {
+        when (it) {
+            DiceSet.Classic -> true
+            DiceSet.Gold -> premium
+            else -> wonDice and it.bit != 0
+        }
+    }
+    val activeDice get() = if (dice in diceSets) dice else DiceSet.Classic
 
     /** The prize can go away with the account that holds it. */
     val activePalette get() = if (palette == Palette.Gold && !premium) Palette.Mint else palette

@@ -151,7 +151,7 @@ WITH played AS (
     WHERE phase = 'revealed' AND p ->> 'user' IS NOT NULL AND p -> 'removed' IS NULL
     GROUP BY 1
 )
-SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen,
+SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen, users.dice_sets,
        (SELECT count(*) FROM passkeys WHERE passkeys.user_id = users.id) AS passkeys,
        (SELECT count(*) FROM solo_games WHERE solo_games.user_id = users.id) AS solo_games,
        coalesce(played.games, 0)::bigint AS lobby_games
@@ -186,6 +186,7 @@ func (q *Queries) Players(ctx context.Context) ([]PlayersRow, error) {
 			&i.User.CreatedAt,
 			&i.User.Premium,
 			&i.User.LastSeen,
+			&i.User.DiceSets,
 			&i.Passkeys,
 			&i.SoloGames,
 			&i.LobbyGames,
@@ -227,7 +228,7 @@ func (q *Queries) SavePasskey(ctx context.Context, arg SavePasskeyParams) (int64
 }
 
 const saveUser = `-- name: SaveUser :exec
-UPDATE users SET name = $2, avatar = $3, language = $4, dice = $5, golden = $6, premium = $7 WHERE id = $1
+UPDATE users SET name = $2, avatar = $3, language = $4, dice = $5, golden = $6, premium = $7, dice_sets = $8 WHERE id = $1
 `
 
 type SaveUserParams struct {
@@ -238,6 +239,7 @@ type SaveUserParams struct {
 	Dice     bool
 	Golden   bool
 	Premium  bool
+	DiceSets int
 }
 
 func (q *Queries) SaveUser(ctx context.Context, arg SaveUserParams) error {
@@ -249,6 +251,7 @@ func (q *Queries) SaveUser(ctx context.Context, arg SaveUserParams) error {
 		arg.Dice,
 		arg.Golden,
 		arg.Premium,
+		arg.DiceSets,
 	)
 	return err
 }
@@ -294,7 +297,7 @@ func (q *Queries) SoloGames(ctx context.Context, userID string) ([]SoloGame, err
 }
 
 const user = `-- name: User :one
-SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen FROM users WHERE id = $1
+SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets FROM users WHERE id = $1
 `
 
 func (q *Queries) User(ctx context.Context, id string) (User, error) {
@@ -311,12 +314,13 @@ func (q *Queries) User(ctx context.Context, id string) (User, error) {
 		&i.CreatedAt,
 		&i.Premium,
 		&i.LastSeen,
+		&i.DiceSets,
 	)
 	return i, err
 }
 
 const userByEmail = `-- name: UserByEmail :one
-SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen FROM users WHERE email = $1
+SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets FROM users WHERE email = $1
 `
 
 func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
@@ -333,6 +337,7 @@ func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
 		&i.CreatedAt,
 		&i.Premium,
 		&i.LastSeen,
+		&i.DiceSets,
 	)
 	return i, err
 }

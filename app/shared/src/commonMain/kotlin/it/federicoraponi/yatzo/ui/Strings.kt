@@ -1,6 +1,7 @@
 package it.federicoraponi.yatzo.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import it.federicoraponi.yatzo.designsystem.DiceSet
 import it.federicoraponi.yatzo.designsystem.Palette
 import it.federicoraponi.yatzo.rules.Category
 
@@ -36,6 +37,7 @@ interface Strings {
     val adminPage: String
     val lobbyClosed: String
     val guide: String
+    val shortGuide: String
     val guideTurn: String
     val upperGuide: String
     val upperBonusGuide: String
@@ -113,12 +115,16 @@ interface Strings {
     val goldenFound: String
     val goldWon: String
     val useGold: String
+    fun name(dice: DiceSet): String
+    fun diceWon(dice: DiceSet): String
+    val useDice: String
     val scoreHidden: String
     val showScore: String
     val holdToPeek: String
     val roll: String
     val newTurn: String
     val rollDice: String
+    val dice: String
     val backToSheet: String
     fun rollNumber(number: Int): String
     val holdHint: String
@@ -291,6 +297,7 @@ object ItalianStrings : Strings {
     override val adminPage = "Pagina admin"
     override val lobbyClosed = "Questa partita è stata chiusa."
     override val guide = "Come si segna"
+    override val shortGuide = "Guida"
     override val guideTurn = "Al tuo turno tiri i dadi fino a tre volte, tenendo ogni volta quelli che vuoi. Poi segni una casella. " +
         "Ogni casella si usa una volta sola: dopo 13 turni vince chi ha più punti."
     override val upperGuide = "Sono le caselle da Uno a Sei. Contano solo i dadi con quel numero, sommati tra loro."
@@ -391,14 +398,24 @@ object ItalianStrings : Strings {
     )
     override val goldenDie = "Dado d'oro"
     override val goldenFound = "Hai vinto. È oro, anche nelle lobby"
-    override val goldWon = "Hai sbloccato il tema Oro"
+    override val goldWon = "Hai sbloccato il tema Oro e i dadi d'oro"
     override val useGold = "Usa il tema Oro"
+    override fun name(dice: DiceSet) = when (dice) {
+        DiceSet.Classic -> "Classici"
+        DiceSet.Rainbow -> "Arcobaleno"
+        DiceSet.TwoTone -> "Bicolore"
+        DiceSet.Night -> "Notte"
+        DiceSet.Gold -> "Oro"
+    }
+    override fun diceWon(dice: DiceSet) = "Hai sbloccato i dadi ${name(dice)}"
+    override val useDice = "Usa questi dadi"
     override val scoreHidden = "Punteggio nascosto"
     override val showScore = "Mostra il punteggio"
     override val holdToPeek = "Tieni premuto l'occhio per vedere"
     override val roll = "Tira"
     override val newTurn = "Nuovo turno"
     override val rollDice = "Tira i dadi"
+    override val dice = "Dadi"
     override val backToSheet = "Torna alla scheda"
     override fun rollNumber(number: Int) = "Tiro $number di 3"
     override val holdHint = "Tocca i dadi che vuoi tenere"
@@ -615,6 +632,7 @@ object EnglishStrings : Strings {
     override val adminPage = "Admin page"
     override val lobbyClosed = "This game has been closed."
     override val guide = "How to score"
+    override val shortGuide = "Guide"
     override val guideTurn = "On your turn you roll the dice up to three times, keeping the ones you like. Then you score one box. " +
         "Each box is used only once: after 13 turns the highest total wins."
     override val upperGuide = "These are the boxes from Ones to Sixes. Only the dice with that number count, added together."
@@ -715,14 +733,24 @@ object EnglishStrings : Strings {
     )
     override val goldenDie = "Golden die"
     override val goldenFound = "You win. It's gold, in lobbies too"
-    override val goldWon = "You have unlocked the Gold theme"
+    override val goldWon = "You have unlocked the Gold theme and the gold dice"
     override val useGold = "Use the Gold theme"
+    override fun name(dice: DiceSet) = when (dice) {
+        DiceSet.Classic -> "Classic"
+        DiceSet.Rainbow -> "Rainbow"
+        DiceSet.TwoTone -> "Two-tone"
+        DiceSet.Night -> "Night"
+        DiceSet.Gold -> "Gold"
+    }
+    override fun diceWon(dice: DiceSet) = "You have unlocked the ${name(dice)} dice"
+    override val useDice = "Use these dice"
     override val scoreHidden = "Score hidden"
     override val showScore = "Show the score"
     override val holdToPeek = "Hold the eye to see it"
     override val roll = "Roll"
     override val newTurn = "New turn"
     override val rollDice = "Roll the dice"
+    override val dice = "Dice"
     override val backToSheet = "Back to the sheet"
     override fun rollNumber(number: Int) = "Roll $number of 3"
     override val holdHint = "Tap the dice you want to keep"

@@ -27,6 +27,7 @@ data class Profile(
     val dice: Boolean = false,
     val golden: Boolean = false,
     val premium: Boolean = false,
+    val diceSets: Int = 0,
     val passkeys: List<Passkey> = emptyList(),
     val admin: Boolean = false,
 )
@@ -113,9 +114,9 @@ class Account(
         val now = settings.value
         val same = (now.name.isBlank() || now.name == known.name) && now.avatar == known.avatar &&
             now.hasDice == known.dice && now.golden == known.golden &&
-            now.premium == known.premium
+            now.premium == known.premium && now.wonDice == known.diceSets
         if (same) return
-        val change = Change(now.name.takeIf { it.isNotBlank() }, now.avatar, now.hasDice, now.golden, now.premium)
+        val change = Change(now.name.takeIf { it.isNotBlank() }, now.avatar, now.hasDice, now.golden, now.premium, now.wonDice)
         quietly { receive(server.call(HttpMethod.Patch, "/me", apiJson.encodeToString(change))) }
     }
 
@@ -172,6 +173,7 @@ class Account(
                 avatar = if (changed) fresh.avatar else avatar,
                 golden = golden || fresh.golden,
                 premium = premium || fresh.premium,
+                wonDice = wonDice or fresh.diceSets,
                 logoTaps = if (fresh.dice) logoTaps.coerceAtLeast(DICE_TAPS) else logoTaps,
             )
         }
@@ -190,6 +192,7 @@ class Account(
                 avatar = 0,
                 golden = golden && gone?.golden != true,
                 premium = premium && gone?.premium != true,
+                wonDice = wonDice and (gone?.diceSets ?: 0).inv(),
                 logoTaps = if (gone?.dice == true) 0 else logoTaps,
             )
         }
@@ -219,6 +222,7 @@ class Account(
         val dice: Boolean,
         val golden: Boolean,
         val premium: Boolean,
+        val diceSets: Int,
     )
 
     @Serializable

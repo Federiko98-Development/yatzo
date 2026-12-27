@@ -9,7 +9,7 @@ SELECT * FROM users WHERE email = $1;
 SELECT * FROM users WHERE id = $1;
 
 -- name: SaveUser :exec
-UPDATE users SET name = $2, avatar = $3, language = $4, dice = $5, golden = $6, premium = $7 WHERE id = $1;
+UPDATE users SET name = $2, avatar = $3, language = $4, dice = $5, golden = $6, premium = $7, dice_sets = $8 WHERE id = $1;
 
 -- name: DeleteUser :exec
 DELETE FROM users WHERE id = $1;

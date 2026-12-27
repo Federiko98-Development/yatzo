@@ -1,6 +1,7 @@
 package it.federicoraponi.yatzo.designsystem
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.InfiniteTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -60,7 +61,7 @@ private val reflections = arrayOf(
 internal fun GoldPlate(size: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val time = rememberInfiniteTransition()
     val turn by time.animateFloat(0f, 360f, infiniteRepeatable(tween(24_000, easing = LinearEasing)))
-    val sheen by time.animateFloat(-0.6f, 3.2f, infiniteRepeatable(tween(4_500, easing = LinearEasing)))
+    val sheen by time.sheen()
     val shape = MaterialShapes.Cookie12Sided.toPath()
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
@@ -68,28 +69,38 @@ internal fun GoldPlate(size: Dp, modifier: Modifier = Modifier, content: @Compos
             val edge = place(shape, side, 1f, turn)
             val face = place(shape, side, 0.88f, turn)
 
-            // Raised rim: lit from the top left.
-            drawPath(edge, diagonal(GoldShine, Color(0xFFE2A92B), Color(0xFF6E4300)))
-            // The face sinks a little, so its own edge catches the opposite light.
-            drawPath(face, Brush.sweepGradient(*reflections))
-            drawPath(face, Brush.radialGradient(listOf(Color(0x66FFF3BE), Color.Transparent), center * 0.72f, side * 0.5f))
-            drawPath(face, diagonal(Color(0xFF7A4C00), Color(0xFFD99B1C), GoldShine), style = Stroke(side * 0.018f))
-            drawPath(edge, diagonal(Color.White, Color(0xFFB27A12), Color(0xFF4F3000)), style = Stroke(side * 0.012f))
-
-            clipPath(edge) {
-                val x = sheen * side
-                drawRect(
-                    Brush.linearGradient(
-                        listOf(Color.Transparent, Color(0xB3FFFFFF), Color.Transparent),
-                        start = Offset(x, 0f),
-                        end = Offset(x + side * 0.32f, side * 0.16f),
-                    ),
-                )
-            }
+            metal(edge, face, sheen)
         }
         content()
     }
 }
+
+/** Polished gold: a raised [edge] around a [face], crossed by a light at [sheen], in sides. */
+internal fun DrawScope.metal(edge: Path, face: Path, sheen: Float) {
+    val side = size.minDimension
+    // Raised rim: lit from the top left.
+    drawPath(edge, diagonal(GoldShine, Color(0xFFE2A92B), Color(0xFF6E4300)))
+    // The face sinks a little, so its own edge catches the opposite light.
+    drawPath(face, Brush.sweepGradient(*reflections))
+    drawPath(face, Brush.radialGradient(listOf(Color(0x66FFF3BE), Color.Transparent), center * 0.72f, side * 0.5f))
+    drawPath(face, diagonal(Color(0xFF7A4C00), Color(0xFFD99B1C), GoldShine), style = Stroke(side * 0.018f))
+    drawPath(edge, diagonal(Color.White, Color(0xFFB27A12), Color(0xFF4F3000)), style = Stroke(side * 0.012f))
+
+    clipPath(edge) {
+        val x = sheen * side
+        drawRect(
+            Brush.linearGradient(
+                listOf(Color.Transparent, Color(0xB3FFFFFF), Color.Transparent),
+                start = Offset(x, 0f),
+                end = Offset(x + side * 0.32f, side * 0.16f),
+            ),
+        )
+    }
+}
+
+/** Where the light that crosses the metal is. */
+@Composable
+internal fun InfiniteTransition.sheen() = animateFloat(-0.6f, 3.2f, infiniteRepeatable(tween(4_500, easing = LinearEasing)))
 
 /** A sheet of gold in the background. A light crosses it at first and whenever [shine] changes. */
 @Composable

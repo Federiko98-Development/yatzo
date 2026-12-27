@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.Confetti
@@ -82,7 +83,7 @@ fun HomeScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         // Smaller on short screens, to keep the buttons in view.
-        val die = (maxHeight - if (lobbyCode != null) 500.dp else 410.dp).coerceIn(140.dp, 220.dp)
+        val die = (maxHeight - if (lobbyCode != null) 590.dp else 500.dp).coerceIn(112.dp, 220.dp)
         Column(
             Modifier
                 .align(Alignment.Center)
@@ -115,6 +116,7 @@ fun HomeScreen(
                 }
                 val primary = ButtonDefaults.buttonColors()
                 val tonal = ButtonDefaults.filledTonalButtonColors()
+                val plain = ButtonDefaults.buttonColors(colors.surfaceBright, colors.onSurface)
                 if (lobbyCode != null) {
                     WideTile(strings.backToLobby(lobbyCode), YatzoIcons.Play, primary, onLobby)
                 }
@@ -127,9 +129,15 @@ fun HomeScreen(
                 // A new game can be started from the running one too.
                 WideTile(
                     if (inProgress) strings.resume else strings.quickGame,
-                    YatzoIcons.Die,
-                    ButtonDefaults.buttonColors(colors.surfaceBright, colors.onSurface),
+                    YatzoIcons.Play,
+                    plain,
                 ) { if (inProgress) onGame() else choosing = true }
+                Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+                    val small = Modifier.weight(1f).fillMaxHeight()
+                    SmallTile(strings.history, YatzoIcons.Chart, plain, small, onHistory)
+                    SmallTile(strings.shortGuide, YatzoIcons.Help, plain, small, onGuide)
+                    if (settings.value.hasDice) SmallTile(strings.dice, YatzoIcons.Die, plain, small) { freeDice = true }
+                }
             }
         }
         Box(Modifier.align(Alignment.TopStart).padding(12.dp)) {
@@ -143,12 +151,7 @@ fun HomeScreen(
                 FilledTonalIconButton(onProfile) { Icon(YatzoIcons.Person, strings.profile) }
             }
         }
-        Row(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
-            if (settings.value.hasDice) {
-                FilledTonalIconButton({ freeDice = true }) { Icon(YatzoIcons.Die, strings.rollDice) }
-            }
-            FilledTonalIconButton(onGuide) { Icon(YatzoIcons.Help, strings.guide) }
-            FilledTonalIconButton(onHistory) { Icon(YatzoIcons.Chart, strings.history) }
+        Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
             FilledTonalIconButton(onSettings) { Icon(YatzoIcons.Settings, strings.settings) }
         }
     }
@@ -192,6 +195,18 @@ private fun WideTile(text: String, icon: ImageVector, colors: ButtonColors, onCl
     ) {
         Icon(icon, null, Modifier.size(32.dp))
         Text(text, Modifier.weight(1f).padding(start = 16.dp), style = MaterialTheme.typography.titleMediumEmphasized)
+    }
+}
+
+/** For the pages next to the game. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SmallTile(text: String, icon: ImageVector, colors: ButtonColors, modifier: Modifier, onClick: () -> Unit) {
+    Button(onClick, tileShapes(), modifier.heightIn(min = 72.dp), colors = colors, contentPadding = PaddingValues(8.dp, 12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, Modifier.size(24.dp))
+            Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLargeEmphasized)
+        }
     }
 }
 
