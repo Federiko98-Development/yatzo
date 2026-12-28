@@ -37,6 +37,7 @@ import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.formatDate
+import it.federicoraponi.yatzo.lobby.Award
 import it.federicoraponi.yatzo.toPng
 import kotlinx.coroutines.delay
 
@@ -47,7 +48,7 @@ private const val IMAGE_WIDTH = 1080f
 
 /** Shows the picture of a ranking before it is shared. */
 @Composable
-internal fun ShareRanking(platform: Platform, places: List<Place>, time: Long, onDismiss: () -> Unit) {
+internal fun ShareRanking(platform: Platform, places: List<Place>, awards: List<Award>, time: Long, onDismiss: () -> Unit) {
     val strings = LocalStrings.current
     val layer = rememberGraphicsLayer()
     var png by remember { mutableStateOf<ByteArray?>(null) }
@@ -66,7 +67,7 @@ internal fun ShareRanking(platform: Platform, places: List<Place>, time: Long, o
                     scale(zoom, zoom, Offset.Zero) { this@drawWithContent.drawContent() }
                 }
             },
-        ) { RankingPicture(places, formatDate(time, strings.languageTag), platform.baseUrl.substringAfter("://")) }
+        ) { RankingPicture(places, awards, formatDate(time, strings.languageTag), platform.baseUrl.substringAfter("://")) }
         BigButton(strings.shareImage, YatzoIcons.Share, enabled = png != null) {
             png?.let { platform.shareImage(it, "yatzo.png") }
         }
@@ -75,7 +76,7 @@ internal fun ShareRanking(platform: Platform, places: List<Place>, time: Long, o
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RankingPicture(places: List<Place>, date: String, site: String) {
+private fun RankingPicture(places: List<Place>, awards: List<Award>, date: String, site: String) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
     val winners = places.filter { it.position == 1 }
@@ -130,6 +131,7 @@ private fun RankingPicture(places: List<Place>, date: String, site: String) {
                 }
             }
         }
+        PictureAwards(awards)
         Text(site, color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelMedium)
     }
 }

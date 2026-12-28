@@ -3,6 +3,8 @@ package it.federicoraponi.yatzo.ui
 import androidx.compose.runtime.staticCompositionLocalOf
 import it.federicoraponi.yatzo.designsystem.DiceSet
 import it.federicoraponi.yatzo.designsystem.Palette
+import it.federicoraponi.yatzo.lobby.Award
+import it.federicoraponi.yatzo.lobby.AwardKind
 import it.federicoraponi.yatzo.rules.Category
 
 /** Every text of the app. A missing translation does not compile. */
@@ -94,6 +96,9 @@ interface Strings {
     fun ahead(names: String, total: Int): String
     val aheadHint: String
     val shareRanking: String
+    val awards: String
+    fun title(kind: AwardKind): String
+    fun remark(award: Award): String
     val shareImage: String
     fun version(name: String): String
     val checkingVersion: String
@@ -369,6 +374,36 @@ object ItalianStrings : Strings {
     override fun ahead(names: String, total: Int) = "In testa: $names, $total"
     override val aheadHint = "In fila, chi era in testa a ogni round"
     override val shareRanking = "Condividi la classifica"
+    override val awards = "Verdetti"
+    override fun title(kind: AwardKind) = when (kind) {
+        AwardKind.LostByBonus -> "Vittoria regalata"
+        AwardKind.Collapse -> "Crollo"
+        AwardKind.Comeback -> "Rimonta"
+        AwardKind.WastedYahtzee -> "Yahtzee sprecato"
+        AwardKind.Narrow -> "Quasi"
+        AwardKind.Luck -> "Fortuna sfacciata"
+        AwardKind.Zeros -> "Collezione di zeri"
+        AwardKind.Distant -> "Altra categoria"
+        AwardKind.MissedBonus -> "Bonus sfumato"
+        AwardKind.Monologue -> "Monologo"
+        AwardKind.PoorChance -> "Chance buttata"
+    }
+    override fun remark(award: Award): String {
+        val number = award.number
+        return when (award.kind) {
+            AwardKind.LostByBonus -> if (number == 1) "Un punto in più nella parte alta e avrebbe vinto. Uno." else "$number punti in più nella parte alta e avrebbe vinto."
+            AwardKind.Collapse -> "In testa per $number round. Non in quello che contava."
+            AwardKind.Comeback -> "Al round ${award.round} era sotto di $number punti. Qualcuno ha festeggiato troppo presto."
+            AwardKind.WastedYahtzee -> "Ha fatto Yahtzee ed è all'ultimo posto. Non era facile."
+            AwardKind.Narrow -> if (number == 1) "Un punto dalla vittoria. Fa più male di cento." else "$number punti dalla vittoria. Fa più male di cento."
+            AwardKind.Luck -> "$number Yahtzee in una partita. Dirà che è bravura."
+            AwardKind.Zeros -> "$number caselle a zero. A un certo punto non è più sfortuna."
+            AwardKind.Distant -> "A $number punti dalla vittoria. Giocava un'altra partita."
+            AwardKind.MissedBonus -> if (number == 1) "Un punto in meno del necessario, 35 persi." else "$number punti in meno del necessario, 35 persi."
+            AwardKind.Monologue -> "In testa dal primo round all'ultimo. Gli altri facevano numero."
+            AwardKind.PoorChance -> "$number punti nella casella dove va bene tutto."
+        }
+    }
     override val shareImage = "Condividi l'immagine"
     override fun version(name: String) = "Versione $name"
     override val checkingVersion = "Cerco aggiornamenti…"
@@ -704,6 +739,36 @@ object EnglishStrings : Strings {
     override fun ahead(names: String, total: Int) = "Ahead: $names, $total"
     override val aheadHint = "In a row, who was ahead after each round"
     override val shareRanking = "Share the ranking"
+    override val awards = "Verdicts"
+    override fun title(kind: AwardKind) = when (kind) {
+        AwardKind.LostByBonus -> "Win given away"
+        AwardKind.Collapse -> "Collapse"
+        AwardKind.Comeback -> "Comeback"
+        AwardKind.WastedYahtzee -> "Wasted Yahtzee"
+        AwardKind.Narrow -> "Almost"
+        AwardKind.Luck -> "Shameless luck"
+        AwardKind.Zeros -> "Zero collection"
+        AwardKind.Distant -> "Another league"
+        AwardKind.MissedBonus -> "Bonus missed"
+        AwardKind.Monologue -> "Monologue"
+        AwardKind.PoorChance -> "Wasted Chance"
+    }
+    override fun remark(award: Award): String {
+        val number = award.number
+        return when (award.kind) {
+            AwardKind.LostByBonus -> if (number == 1) "One more point in the upper section would have won it. One." else "$number more points in the upper section would have won it."
+            AwardKind.Collapse -> "Ahead for $number rounds. Not the one that counted."
+            AwardKind.Comeback -> "$number points behind at round ${award.round}. Someone celebrated too soon."
+            AwardKind.WastedYahtzee -> "Rolled a Yahtzee and came last. That takes some doing."
+            AwardKind.Narrow -> if (number == 1) "One point from winning. It hurts more than a hundred." else "$number points from winning. It hurts more than a hundred."
+            AwardKind.Luck -> "$number Yahtzees in one game. Will call it skill."
+            AwardKind.Zeros -> "$number boxes at zero. At some point it stops being bad luck."
+            AwardKind.Distant -> "$number points from winning. Was playing a different game."
+            AwardKind.MissedBonus -> if (number == 1) "One point short, 35 lost." else "$number points short, 35 lost."
+            AwardKind.Monologue -> "Ahead from the first round to the last. The others were there to make up the numbers."
+            AwardKind.PoorChance -> "$number points in the box where anything goes."
+        }
+    }
     override val shareImage = "Share the picture"
     override fun version(name: String) = "Version $name"
     override val checkingVersion = "Looking for updates…"

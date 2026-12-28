@@ -4,9 +4,11 @@ A scorekeeper for Yahtzee nights, for Android and the web. You roll real dice on
 
 **[Play on the web](https://yatzo.federicoraponi.it)** · **[Download the Android app](https://github.com/Federiko98-Development/yatzo/releases/latest)** · **[Host it yourself](#host-it-yourself)**
 
-| Home | Your sheet | A lobby | Scoreboard |
+| Home | Your sheet | A lobby | The ranking |
 |:-:|:-:|:-:|:-:|
-| <img src="docs/home.png" width="180" alt="Home screen"> | <img src="docs/sheet.png" width="180" alt="Score sheet with the boxes already filled"> | <img src="docs/lobby.png" width="180" alt="Lobby on another player's turn"> | <img src="docs/board.png" width="380" alt="Scoreboard with QR code, current turn and last move"> |
+| <img src="docs/home.png" width="180" alt="Home screen"> | <img src="docs/sheet.png" width="180" alt="Sheet of a game played alone, with some boxes filled"> | <img src="docs/lobby.png" width="180" alt="Lobby on another player's turn, with the total covered"> | <img src="docs/ranking.png" width="180" alt="Final ranking with a sharp remark on each player"> |
+
+<p align="center"><img src="docs/board.png" width="640" alt="Scoreboard with QR code, current turn and last move"><br>The scoreboard, for a tablet or a TV</p>
 
 ## What it does
 
@@ -17,7 +19,9 @@ A scorekeeper for Yahtzee nights, for Android and the web. You roll real dice on
 - **Only possible scores:** with the official rules, including the upper bonus, extra Yahtzees and the Joker. By default the Yahtzee box can take a zero only when it is the last one left. The last three can be turned off.
 - **Corrections:** wrong scores can be fixed, even old ones, and the others are told.
 - **Scoreboard:** a tablet, computer or TV shows whose turn it is and the last move.
-- **Rematch, history and statistics.**
+- **Verdicts:** after the ranking, up to three sharp remarks on how the game went: who collapsed, who came back, who missed the bonus by a point.
+- **After the game:** a chart of who was ahead, the ranking as a picture to share, the rematch, history and statistics.
+- **Help when you need it:** a guide to every box, and an answer to *where do I score these dice?* The host can turn the second one off.
 - **Optional account:** confirm your email once, then sign in with a passkey to find your games on every device. There are no passwords.
 
 In Italian and English, light and dark, with six color themes. On Android 12 and later the colors can also follow the wallpaper.

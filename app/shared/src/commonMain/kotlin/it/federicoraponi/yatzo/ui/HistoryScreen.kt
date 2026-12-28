@@ -35,6 +35,7 @@ import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.formatDate
 import it.federicoraponi.yatzo.lobby.LobbyView
+import it.federicoraponi.yatzo.lobby.awards
 import it.federicoraponi.yatzo.net.ApiException
 
 private const val PAGE = 30
@@ -148,6 +149,7 @@ private fun GameDetail(platform: Platform, history: History, game: PlayedGame, o
     var error by remember { mutableStateOf<String?>(null) }
     var sharing by remember { mutableStateOf(false) }
     val ranked = remember { game.results.sortedByDescending { it.total } }
+    val awards = remember(view) { view?.let(::awards).orEmpty() }
     var chosen by remember { mutableIntStateOf(ranked.indexOfFirst { it.me }) }
     LaunchedEffect(Unit) {
         try {
@@ -165,6 +167,7 @@ private fun GameDetail(platform: Platform, history: History, game: PlayedGame, o
                 }
             }
         }
+        Awards(awards)
         if (ranked.size > 1) BigButton(strings.shareRanking, YatzoIcons.Share, main = false) { sharing = true }
         val result = ranked.getOrNull(chosen)
         val sheet = if (result == null || result.me) game.sheet else {
@@ -183,6 +186,6 @@ private fun GameDetail(platform: Platform, history: History, game: PlayedGame, o
     }
     if (sharing) {
         val places = ranked.map { Place(game.position(it), it.avatar, it.name, it.total, it.crown) }
-        ShareRanking(platform, places, game.finishedAt) { sharing = false }
+        ShareRanking(platform, places, awards, game.finishedAt) { sharing = false }
     }
 }

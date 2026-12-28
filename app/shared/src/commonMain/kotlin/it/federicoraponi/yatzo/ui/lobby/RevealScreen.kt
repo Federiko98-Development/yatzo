@@ -32,7 +32,9 @@ import it.federicoraponi.yatzo.designsystem.TurningShape
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.lobby.LobbyPlayer
 import it.federicoraponi.yatzo.lobby.LobbyView
+import it.federicoraponi.yatzo.lobby.awards
 import it.federicoraponi.yatzo.lobby.ranking
+import it.federicoraponi.yatzo.ui.Awards
 import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.Contests
 import it.federicoraponi.yatzo.ui.FullSheet
@@ -54,6 +56,7 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
     val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
     val ranked = remember(view.players) { ranking(view) }
+    val awards = remember(view.players) { awards(view) }
     val places = ranked.map { it.position }.distinct().sorted()
     var revealed by rememberSaveable { mutableIntStateOf(0) } // places shown so far, from the last one
     var sharing by remember { mutableStateOf(false) }
@@ -102,6 +105,7 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
             }
         }
         if (complete) {
+            Awards(awards)
             Spacer(Modifier.height(8.dp))
             BigButton(strings.shareRanking, YatzoIcons.Share, main = false) { sharing = true }
             ProgressChart(view, view.mine.singleOrNull()?.id ?: ranked.firstOrNull()?.player?.id)
@@ -127,6 +131,6 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
     }
     if (sharing) {
         val places = ranked.map { Place(it.position, it.player.avatar, it.player.name, it.total, it.player.crown) }
-        ShareRanking(platform, places, remember { Clock.System.now().toEpochMilliseconds() }) { sharing = false }
+        ShareRanking(platform, places, awards, remember { Clock.System.now().toEpochMilliseconds() }) { sharing = false }
     }
 }
