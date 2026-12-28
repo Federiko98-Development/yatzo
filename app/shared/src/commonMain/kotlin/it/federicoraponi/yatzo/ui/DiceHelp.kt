@@ -38,8 +38,8 @@ import it.federicoraponi.yatzo.rules.YAHTZEE_BONUS
 private const val DICE = 5
 
 @Composable
-fun DiceHelpButton(onClick: () -> Unit) {
-    FilledTonalButton(onClick) { Text(LocalStrings.current.whereToScore) }
+fun DiceHelpButton(enabled: Boolean = true, onClick: () -> Unit) {
+    FilledTonalButton(onClick, enabled = enabled) { Text(LocalStrings.current.whereToScore) }
 }
 
 /**

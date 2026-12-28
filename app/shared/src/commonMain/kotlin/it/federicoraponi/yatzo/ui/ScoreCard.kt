@@ -1,12 +1,12 @@
 package it.federicoraponi.yatzo.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,6 +53,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -67,16 +69,21 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.BoxBadge
+import it.federicoraponi.yatzo.designsystem.Confetti
 import it.federicoraponi.yatzo.designsystem.GoldInk
 import it.federicoraponi.yatzo.designsystem.LocalGoldTheme
 import it.federicoraponi.yatzo.designsystem.TurningShape
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.designsystem.goldPlate
 import it.federicoraponi.yatzo.game.SettingsStore
+import it.federicoraponi.yatzo.lobby.LobbyPlayer
+import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.rules.Category
 import it.federicoraponi.yatzo.rules.Sheet
 import it.federicoraponi.yatzo.rules.UPPER_BONUS
@@ -85,7 +92,8 @@ import it.federicoraponi.yatzo.rules.YAHTZEE_BONUS
 import it.federicoraponi.yatzo.rules.YAHTZEE_VALUE
 import kotlinx.coroutines.delay
 
-data class Cheer(val title: String, val points: Int)
+/** [player] is set when someone else made the move: the others see who, not the points. */
+data class Cheer(val title: String, val points: Int, val player: LobbyPlayer? = null)
 
 /** What to celebrate after a move, if anything. */
 fun cheerFor(before: Sheet, after: Sheet, strings: Strings): Cheer? {
@@ -496,44 +504,78 @@ internal fun CategoryBadge(category: Category, filled: Boolean, size: Dp = 44.dp
     BoxBadge(category.face, symbol, filled, size = size)
 }
 
-/** Short celebration, closed by a tap or after a moment. */
+/** Celebrates a new Yahtzee made on another device. What was already there when the screen opened is not new. */
+@Composable
+internal fun CheerOthers(view: LobbyView, onCheer: (Cheer) -> Unit) {
+    val strings = LocalStrings.current
+    var seen by remember { mutableIntStateOf(view.last?.version ?: 0) }
+    LaunchedEffect(view.last?.version) {
+        val version = view.last?.version ?: return@LaunchedEffect
+        if (version <= seen) return@LaunchedEffect
+        seen = version
+        view.yahtzeeOfOthers?.let { onCheer(Cheer(strings.yahtzeeCheer, YAHTZEE_VALUE, it)) }
+    }
+}
+
+/** Short celebration on the whole screen, closed by a tap anywhere or after a moment. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CheerOverlay(cheer: Cheer?, onDone: () -> Unit) {
     var shown by remember { mutableStateOf(cheer) }
+    var burst by remember { mutableIntStateOf(0) }
     LaunchedEffect(cheer) {
         if (cheer == null) return@LaunchedEffect
         shown = cheer
+        burst++
         delay(2_200)
         onDone()
     }
     val motion = MaterialTheme.motionScheme
-    AnimatedVisibility(
-        visible = cheer != null,
-        enter = scaleIn(motion.slowSpatialSpec(), initialScale = 0.3f) + fadeIn(motion.fastEffectsSpec()),
-        exit = scaleOut(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
-    ) {
+    val colors = MaterialTheme.colorScheme
+    val gold = LocalGoldTheme.current
+    AnimatedVisibility(cheer != null, enter = fadeIn(motion.fastEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
         Box(
-            Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDone),
+            Modifier
+                .fillMaxSize()
+                .then(if (gold) Modifier.goldPlate(RectangleShape, burst) else Modifier.background(colors.primaryContainer))
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDone),
             contentAlignment = Alignment.Center,
         ) {
-            val colors = MaterialTheme.colorScheme
-            TurningShape(320.dp, colors.tertiary) {
-                Column(
-                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
+            val now = cheer ?: shown
+            val player = now?.player
+            val ink = if (gold) GoldInk else colors.onPrimaryContainer
+            Confetti(burst)
+            Column(
+                Modifier
+                    .animateEnterExit(scaleIn(motion.slowSpatialSpec(), initialScale = 0.3f), ExitTransition.None)
+                    .padding(24.dp)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TurningShape(220.dp, colors.tertiaryContainer) {
+                    if (player != null) {
+                        Avatar(player.avatar, player.name, size = 112.dp, crown = player.crown)
+                    } else {
+                        Text("+${now?.points}", color = colors.onTertiaryContainer, style = MaterialTheme.typography.displayLargeEmphasized)
+                    }
+                }
+                if (player != null) {
                     Text(
-                        (cheer ?: shown)?.title.orEmpty(),
-                        color = colors.onTertiary,
-                        style = MaterialTheme.typography.displaySmallEmphasized,
-                    )
-                    Text(
-                        "+${(cheer ?: shown)?.points}",
-                        color = colors.onTertiary,
-                        style = MaterialTheme.typography.displayMediumEmphasized,
+                        LocalStrings.current.rolled(player.name),
+                        Modifier.padding(top = 20.dp),
+                        color = ink,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.headlineSmall,
                     )
                 }
+                Text(
+                    now?.title.orEmpty(),
+                    Modifier.padding(top = if (player == null) 20.dp else 0.dp),
+                    color = ink,
+                    style = MaterialTheme.typography.displayLargeEmphasized,
+                )
             }
         }
     }

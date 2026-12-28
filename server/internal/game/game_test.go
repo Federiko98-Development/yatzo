@@ -331,3 +331,12 @@ func TestContestLimit(t *testing.T) {
 	again(one, 18)
 	refused(t, one, "bruno", Action{Type: "contest", Version: one.Last.Version}, everyone, ErrNotAllowed)
 }
+
+func TestCreatorOfOlderLobbies(t *testing.T) {
+	l := &Lobby{Host: "anna"} // saved before the creator was
+	l.Promote("bruno")
+	l.Promote("carla")
+	if l.Creator != "anna" || l.Host != "carla" {
+		t.Errorf("creator %q, host %q", l.Creator, l.Host)
+	}
+}

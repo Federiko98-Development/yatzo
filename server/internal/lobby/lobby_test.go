@@ -159,6 +159,31 @@ func TestHostChange(t *testing.T) {
 	carla.until("role at once", func(m message) bool { return m.Host })
 }
 
+func TestCreatorIsHostAgain(t *testing.T) {
+	store := NewMemoryStore()
+	f, srv := newFixture(t, store, 200*time.Millisecond)
+	code := f.create("anna")
+	f.join(code, "bruno")
+	anna, bruno := f.dial(code, "anna"), f.dial(code, "bruno")
+	anna.until("bruno", func(m message) bool { return m.Players[1].Online })
+	anna.send(`{"type":"start"}`)
+	anna.ws.CloseNow()
+	bruno.until("role", func(m message) bool { return m.Host })
+	anna = f.dial(code, "anna")
+	anna.until("role back", func(m message) bool { return m.Host && m.Players[0].Host })
+	bruno.until("role returned", func(m message) bool { return !m.Host && m.Players[0].Host && !m.Players[1].Host })
+
+	// Also after a restart of the server that happens while someone else is the host.
+	anna.ws.CloseNow()
+	bruno.until("role", func(m message) bool { return m.Host })
+	srv.CloseClientConnections()
+	f, _ = newFixture(t, store, time.Minute)
+	bruno = f.dial(code, "bruno")
+	bruno.until("still host", func(m message) bool { return m.Host })
+	f.dial(code, "anna").until("role back", func(m message) bool { return m.Host })
+	bruno.until("role returned", func(m message) bool { return !m.Host })
+}
+
 func TestAccess(t *testing.T) {
 	f, _ := newFixture(t, NewMemoryStore(), time.Minute)
 	code := f.create("anna")

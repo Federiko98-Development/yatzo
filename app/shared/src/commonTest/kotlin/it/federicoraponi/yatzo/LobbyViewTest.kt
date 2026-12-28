@@ -1,5 +1,6 @@
 package it.federicoraponi.yatzo
 
+import it.federicoraponi.yatzo.lobby.LastMove
 import it.federicoraponi.yatzo.lobby.LobbyAction
 import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.Phase
@@ -40,6 +41,23 @@ class LobbyViewTest {
     fun actionsCarryOnlyTheirFields() {
         val json = apiJson.encodeToString(LobbyAction("move", turn = 0, move = Move(Category.Ones, 0)))
         assertTrue(""""turn":0""" in json && """"value":0""" in json && "player" !in json, json)
+    }
+
+    @Test
+    fun aYahtzeeIsNewsForTheOthers() {
+        fun news(player: Int, move: Move, before: Move? = null): String? {
+            val view = view("playing", listOf("[]", null))
+            val players = view.players.mapIndexed { index, it -> it.copy(mine = index == 0) }
+            val last = LastMove(players[player].id, move, 1, standIn = false, canContest = true, canCorrect = false, before = before)
+            return view.copy(players = players, last = last).yahtzeeOfOthers?.id
+        }
+        val yahtzee = Move(Category.Yahtzee, 50)
+        assertEquals("p1", news(1, yahtzee))
+        assertEquals("p1", news(1, Move(Category.Fours, 20, 4)))
+        assertNull(news(0, yahtzee)) // celebrated where it was scored
+        assertNull(news(1, Move(Category.Yahtzee, 0)))
+        assertNull(news(1, Move(Category.Chance, 20)))
+        assertNull(news(1, yahtzee, before = Move(Category.Yahtzee, 0)))
     }
 
     @Test

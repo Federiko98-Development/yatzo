@@ -80,6 +80,7 @@ interface Strings {
     val jokerOtherFaces: String
 
     val yahtzeeCheer: String
+    fun rolled(name: String): String
     val bonusCheer: String
     val gameOver: String
     val newRecord: String
@@ -354,6 +355,7 @@ object ItalianStrings : Strings {
     override val jokerOtherFaces = "Uno Yahtzee con gli altri numeri va prima nella sua casella della serie alta."
 
     override val yahtzeeCheer = "Yahtzee!"
+    override fun rolled(name: String) = "$name ha fatto"
     override val bonusCheer = "Bonus!"
     override val gameOver = "Partita finita"
     override val newRecord = "Nuovo record!"
@@ -723,6 +725,7 @@ object EnglishStrings : Strings {
     override val jokerOtherFaces = "A Yahtzee of any other number goes in its upper box first."
 
     override val yahtzeeCheer = "Yahtzee!"
+    override fun rolled(name: String) = "$name rolled a"
     override val bonusCheer = "Bonus!"
     override val gameOver = "Game over"
     override val newRecord = "New record!"

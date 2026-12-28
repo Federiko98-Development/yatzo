@@ -27,12 +27,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.designsystem.Avatar
@@ -88,6 +89,7 @@ import it.federicoraponi.yatzo.ui.BackButton
 import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.BoxPicker
 import it.federicoraponi.yatzo.ui.Cheer
+import it.federicoraponi.yatzo.ui.CheerOthers
 import it.federicoraponi.yatzo.ui.CheerOverlay
 import it.federicoraponi.yatzo.ui.Confirm
 import it.federicoraponi.yatzo.ui.ContentWidth
@@ -169,15 +171,13 @@ internal fun LobbyGame(
     LaunchedEffect(view.contest != null) {
         if (view.contest != null) scroll.animateScrollTo(0)
     }
-    // The page stays where it is. When the screen opens it is at the top, with the turn in view: no toast.
-    val firstTurn = remember { view.turn }
+    // The page stays where it is: the toast says it wherever the sheet was.
     var turnToast by remember { mutableStateOf(false) }
     var turnText by remember { mutableStateOf("") }
     LaunchedEffect(view.turn, myTurn) {
         turnToast = false
         if (!myTurn) return@LaunchedEffect
         if (settings.value.vibration) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (view.turn == firstTurn) return@LaunchedEffect
         turnText = if (mine.size == 1) strings.yourTurn else strings.turnOf(current.name)
         turnToast = true
         toastTime()
@@ -235,9 +235,7 @@ internal fun LobbyGame(
                 PlayerStrip(view, onReview = { reviewing = true }) { managing = true }
                 Box(Modifier.onSizeChanged(keepSheetStill)) {
                     if (view.phase == Phase.Playing) {
-                        val ask: (() -> Unit)? =
-                            if (view.options.diceHelp && myTurn && canScore && openSheet == view.current) ({ asking = true }) else null
-                        TurnCard(view, connected, ask, { standingIn = true }) { send(LobbyAction("skip", turn = view.turn)) }
+                        AbsentCard(view, connected, { standingIn = true }, send)
                     } else {
                         FinishedCard(view, connected) { send(LobbyAction("reveal")) }
                     }
@@ -248,6 +246,12 @@ internal fun LobbyGame(
 
                 val shown = mine.find { it.id == openSheet }
                 if (shown != null) {
+                    // Always there, so that the sheet does not move when the turn passes.
+                    if (view.options.diceHelp && view.phase == Phase.Playing) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.Center) {
+                            DiceHelpButton(enabled = canScore && shown.id == view.current) { asking = true }
+                        }
+                    }
                     val sheet = view.sheet(shown)
                     val pick: ((Category) -> Unit)? =
                         if (canScore && shown.id == view.current) ({ editing = it }) else null
@@ -273,6 +277,7 @@ internal fun LobbyGame(
             }
             MoveToast(view, toast && view.contest == null, correction, connected, send) { toast = false }
         }
+        CheerOthers(view) { cheer = it }
         CheerOverlay(cheer) { cheer = null }
     }
 
@@ -328,7 +333,7 @@ internal fun LobbyGame(
             if (send(LobbyAction("fix", player = fixed.id, box = wrongBox, move = move))) fixing = null
         }
     }
-    if (managing) ManageSheet(view, send, { managing = false }, onLeave)
+    if (managing) ManageSheet(view, connected, send, { managing = false }, onLeave)
 }
 
 /**
@@ -358,15 +363,17 @@ private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Un
                 Modifier
                     .clip(MaterialTheme.shapes.large)
                     .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .semantics { if (active) stateDescription = strings.turnOf(player.name) }
                     .then(review)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                    .widthIn(min = 52.dp, max = 88.dp),
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .widthIn(min = 72.dp, max = 100.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                BadgedBox(
-                    { if (last != null) MoveBadge(last.move) },
-                    Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                ) { Avatar(player.avatar, player.name, dimmed = !player.online, crown = player.crown) }
+                // The badge stays inside: the rounded tile would cut what sticks out.
+                Box(Modifier.width(72.dp), Alignment.BottomCenter) {
+                    Avatar(player.avatar, player.name, Modifier.padding(top = 6.dp, bottom = 2.dp), dimmed = !player.online, crown = player.crown)
+                    if (last != null) MoveBadge(last.move, Modifier.align(Alignment.TopEnd))
+                }
                 Text(player.name, maxLines = 1, style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -376,9 +383,9 @@ private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Un
 /** Value of the last move, on the avatar of who made it, which also says it aloud. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MoveBadge(move: Move) {
+private fun MoveBadge(move: Move, modifier: Modifier = Modifier) {
     Badge(
-        Modifier.clearAndSetSemantics {},
+        modifier.clearAndSetSemantics {},
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
     ) {
@@ -402,38 +409,39 @@ private fun StatusCard(container: Color, content: Color, body: @Composable Colum
     }
 }
 
+/** The game waits for someone who is not connected: only then the turn needs more than the strip of the players. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TurnCard(view: LobbyView, connected: Boolean, onAsk: (() -> Unit)?, onStandIn: () -> Unit, onSkip: () -> Unit) {
+private fun AbsentCard(view: LobbyView, connected: Boolean, onStandIn: () -> Unit, send: (LobbyAction) -> Boolean) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
-    val current = view.currentPlayer ?: return
-    val alone = current.mine && view.mine.size == 1
-    var skipping by remember(view.turn) { mutableStateOf(false) }
-    StatusCard(
-        if (current.mine) colors.tertiaryContainer else colors.surfaceBright,
-        if (current.mine) colors.onTertiaryContainer else colors.onSurface,
-    ) {
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (alone) strings.yourTurn else strings.turnOf(current.name),
-                style = MaterialTheme.typography.headlineSmallEmphasized,
-            )
-            if (onAsk != null) DiceHelpButton(onAsk)
-        }
-        if (!current.online) Text(strings.offline)
-        if (view.host && !current.mine) {
+    val current = view.currentPlayer?.takeUnless { it.mine || it.online } ?: return
+    StatusCard(colors.surfaceBright, colors.onSurface) {
+        Text(strings.turnOf(current.name), style = MaterialTheme.typography.headlineSmallEmphasized)
+        Text(strings.offline)
+        if (view.host) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (view.standInUsed != null) {
                     Button(onStandIn, enabled = connected && view.contest == null) { Text(strings.scoreFor(current.name)) }
                 }
-                FilledTonalButton({ skipping = true }, enabled = connected && view.contest == null) {
-                    Text(strings.skipTurn)
-                }
+                SkipButton(view, connected, send)
             }
         }
     }
-    if (skipping) Confirm(strings.skipQuestion(current.name), strings.skipTurn, { skipping = false }, onSkip)
+}
+
+/** For the host, when the turn is of someone on another device. */
+@Composable
+private fun SkipButton(view: LobbyView, connected: Boolean, send: (LobbyAction) -> Boolean) {
+    val strings = LocalStrings.current
+    val current = view.currentPlayer?.takeUnless { it.mine } ?: return
+    var skipping by remember(view.turn) { mutableStateOf(false) }
+    FilledTonalButton({ skipping = true }, enabled = connected && view.contest == null) { Text(strings.skipTurn) }
+    if (skipping) {
+        Confirm(strings.skipQuestion(current.name), strings.skipTurn, { skipping = false }) {
+            send(LobbyAction("skip", turn = view.turn))
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -629,7 +637,13 @@ private fun PassThePhone(view: LobbyView, onOpen: (String) -> Unit) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ManageSheet(view: LobbyView, send: (LobbyAction) -> Boolean, onDismiss: () -> Unit, onLeave: () -> Unit) {
+private fun ManageSheet(
+    view: LobbyView,
+    connected: Boolean,
+    send: (LobbyAction) -> Boolean,
+    onDismiss: () -> Unit,
+    onLeave: () -> Unit,
+) {
     val strings = LocalStrings.current
     val players = view.players.filterNot { it.removed }
     var removing by remember { mutableStateOf<String?>(null) }
@@ -646,6 +660,14 @@ private fun ManageSheet(view: LobbyView, send: (LobbyAction) -> Boolean, onDismi
             }
         }
         if (view.spectators.isNotEmpty()) Text(strings.spectators(view.spectators.joinToString()))
+        if (view.host && view.phase == Phase.Playing) {
+            view.currentPlayer?.takeUnless { it.mine }?.let { current ->
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(strings.turnOf(current.name), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    SkipButton(view, connected, send)
+                }
+            }
+        }
         LeaveButton(onLeave, Modifier.align(Alignment.CenterHorizontally))
     }
     removing?.let { id ->

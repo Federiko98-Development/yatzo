@@ -25,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +45,9 @@ import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.Phase
 import it.federicoraponi.yatzo.ui.BackButton
 import it.federicoraponi.yatzo.ui.CategoryBadge
+import it.federicoraponi.yatzo.ui.Cheer
+import it.federicoraponi.yatzo.ui.CheerOthers
+import it.federicoraponi.yatzo.ui.CheerOverlay
 import it.federicoraponi.yatzo.ui.LocalStrings
 
 /** Screens large enough to be read from the table: tablets, computers, televisions. */
@@ -83,6 +90,9 @@ internal fun Board(view: LobbyView, qr: LobbyQr?, onBack: () -> Unit) = ScaledFo
             BoardPlayers(view)
         }
     }
+    var cheer by remember { mutableStateOf<Cheer?>(null) }
+    CheerOthers(view) { cheer = it }
+    CheerOverlay(cheer) { cheer = null }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

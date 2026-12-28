@@ -97,6 +97,7 @@ type Lobby struct {
 	Phase    Phase           `json:"phase"`
 	Options  rules.Options   `json:"options"`
 	Host     string          `json:"host"`
+	Creator  string          `json:"creator,omitempty"` // the first host, who takes the role back when connected
 	Members  []Member        `json:"members"`
 	Players  []Player        `json:"players"` // in turn order
 	NextID   int             `json:"nextId"`
@@ -114,7 +115,7 @@ type Lobby struct {
 }
 
 func New(code, host string, options rules.Options, now time.Time) *Lobby {
-	return &Lobby{Code: code, Phase: Waiting, Options: options, Host: host, CreatedAt: now}
+	return &Lobby{Code: code, Phase: Waiting, Options: options, Host: host, Creator: host, CreatedAt: now}
 }
 
 // Join adds a device, with a player unless it only wants to watch. Joining
@@ -158,7 +159,12 @@ func (l *Lobby) addPlayer(owner, name string, avatar int) error {
 }
 
 // Promote gives the host role to another member.
-func (l *Lobby) Promote(id string) { l.Host = id }
+func (l *Lobby) Promote(id string) {
+	if l.Creator == "" { // a lobby from before the creator was saved
+		l.Creator = l.Host
+	}
+	l.Host = id
+}
 
 func (l *Lobby) IsMember(id string) bool { return l.member(id) != nil }
 

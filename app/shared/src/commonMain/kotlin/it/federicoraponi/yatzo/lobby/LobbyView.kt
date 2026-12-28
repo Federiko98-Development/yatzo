@@ -41,6 +41,13 @@ data class LobbyView(
     val hostPlayer get() = players.find { it.host && !it.removed }
     val mine get() = players.filter { it.mine && !it.removed }
 
+    /** Who has just rolled a Yahtzee on another device. The correction of an older move is not news. */
+    val yahtzeeOfOthers: LobbyPlayer? get() {
+        val (id, move) = last?.takeIf { it.before == null } ?: return null
+        val yahtzee = move.extraYahtzee != 0 || move.category == Category.Yahtzee && move.value > 0
+        return if (yahtzee) player(id)?.takeUnless { it.mine } else null
+    }
+
     fun player(id: String) = players.find { it.id == id }
 
     fun sheet(player: LobbyPlayer) = Sheet(options, player.sheet.orEmpty())

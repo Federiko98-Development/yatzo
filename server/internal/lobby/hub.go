@@ -210,6 +210,13 @@ func (r *room) connect(c *conn) error {
 	if !r.online(c.member) {
 		r.since[c.member] = time.Now()
 	}
+	if c.member == r.state.Creator && c.member != r.state.Host {
+		err := r.changeLocked(func(l *game.Lobby) error { l.Promote(c.member); return nil })
+		if err == nil {
+			return nil // everyone has the new state
+		}
+		slog.Error("host return", "error", err) // still in the lobby, without the role
+	}
 	r.watchHost()
 	r.broadcast()
 	return nil
