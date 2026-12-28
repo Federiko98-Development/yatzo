@@ -168,6 +168,11 @@ func (s *Service) replyMe(c *gin.Context, user User) {
 		fail(c, err)
 		return
 	}
+	streak, err := s.lobbies.Streak(c.Request.Context(), user.ID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
 	list := make([]gin.H, len(passkeys))
 	for i, p := range passkeys {
 		list[i] = gin.H{"id": p.ID, "createdAt": p.CreatedAt.UnixMilli()}
@@ -175,7 +180,7 @@ func (s *Service) replyMe(c *gin.Context, user User) {
 	c.JSON(http.StatusOK, gin.H{
 		"email": user.Email, "name": user.Name, "avatar": user.Avatar,
 		"dice": user.Dice, "golden": user.Golden, "premium": user.Premium, "diceSets": user.DiceSets, "passkeys": list,
-		"admin": s.admin(user),
+		"admin": s.admin(user), "streak": streak,
 	})
 }
 

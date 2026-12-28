@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.intl.Locale
 import it.federicoraponi.yatzo.account.Account
 import it.federicoraponi.yatzo.account.History
-import it.federicoraponi.yatzo.account.winStreak
 import it.federicoraponi.yatzo.designsystem.YatzoTheme
 import it.federicoraponi.yatzo.game.GuestGames
 import it.federicoraponi.yatzo.game.LanguageChoice
@@ -90,9 +89,16 @@ fun App(platform: Platform) {
         LanguageChoice.English -> EnglishStrings
     }
 
+    /** A game may have changed the streak on the home. */
+    fun refreshStreak() {
+        scope.launch {
+            delay(1000) // who abandons the game must reach the server first
+            account.refresh()
+        }
+    }
+
     fun home() {
-        // The game may have changed the streak on the home.
-        if (screen == Screen.Lobby && profile != null) scope.launch { history.refresh() }
+        if (screen == Screen.Lobby) refreshStreak()
         lobby.close()
         games.archive()
         screen = Screen.Home
@@ -117,7 +123,7 @@ fun App(platform: Platform) {
                             updater = updater,
                             signedIn = profile != null,
                             admin = profile?.admin == true,
-                            streak = winStreak(history.all),
+                            streak = profile?.streak ?: 0,
                             lobbyCode = lobby.code,
                             onGame = { screen = Screen.Game },
                             onLobby = { lobby.code?.let(::enter) },
@@ -139,6 +145,7 @@ fun App(platform: Platform) {
                                 platform, api, settings, code,
                                 onBack = ::home,
                                 onLeft = {
+                                    refreshStreak()
                                     lobby.forget()
                                     screen = Screen.Home
                                 },

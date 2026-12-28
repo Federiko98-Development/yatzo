@@ -165,9 +165,23 @@ func (r *room) read(ctx context.Context, c *conn) {
 			}{"pong"})
 			continue
 		}
-		err = r.change(func(l *game.Lobby) error { return l.Apply(c.member, action, r.online) })
+		quitter := ""
+		err = r.change(func(l *game.Lobby) error {
+			if action.Type == "leave" {
+				quitter = l.Quits(c.member)
+			}
+			return l.Apply(c.member, action, r.online)
+		})
 		if err != nil {
 			c.send(errorMessage{"error", errorCode(err)})
+		}
+		if err == nil && quitter != "" && r.hub.Quits != nil {
+			// Not the request's context: the device is already going away.
+			save, cancel := context.WithTimeout(context.Background(), saveTimeout)
+			if err := r.hub.Quits.MarkQuit(save, quitter); err != nil {
+				slog.Error("abandoned game", "error", err)
+			}
+			cancel()
 		}
 		if err == nil && action.Type == "leave" {
 			return

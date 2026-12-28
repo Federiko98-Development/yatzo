@@ -266,6 +266,7 @@ internal fun LobbyGame(
                 } else if (mine.isNotEmpty()) {
                     PassThePhone(view) { openSheet = it }
                 }
+                AbandonButton(view, connected, onLeave, Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -668,7 +669,7 @@ private fun ManageSheet(
                 }
             }
         }
-        LeaveButton(onLeave, Modifier.align(Alignment.CenterHorizontally))
+        AbandonButton(view, connected, onLeave, Modifier.align(Alignment.CenterHorizontally))
     }
     removing?.let { id ->
         val name = view.player(id)?.name ?: return@let

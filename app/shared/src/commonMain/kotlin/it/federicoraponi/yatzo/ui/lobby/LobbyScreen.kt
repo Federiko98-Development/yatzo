@@ -24,14 +24,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import it.federicoraponi.yatzo.Platform
+import it.federicoraponi.yatzo.designsystem.MIN_STREAK
 import it.federicoraponi.yatzo.game.SettingsStore
 import it.federicoraponi.yatzo.lobby.LobbyAction
 import it.federicoraponi.yatzo.lobby.LobbyApi
 import it.federicoraponi.yatzo.lobby.LobbyClient
+import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.Phase
 import it.federicoraponi.yatzo.ui.BackButton
 import it.federicoraponi.yatzo.ui.Confirm
@@ -108,6 +111,20 @@ fun LobbyScreen(
         }
         SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
     }
+}
+
+/** Button that abandons a game after a warning. For who only watches it is a [LeaveButton]. */
+@Composable
+internal fun AbandonButton(view: LobbyView, connected: Boolean, onLeave: () -> Unit, modifier: Modifier = Modifier) {
+    if (view.mine.isEmpty()) return LeaveButton(onLeave, modifier)
+    val strings = LocalStrings.current
+    val streak = view.mine.maxOf { it.streak }.takeIf { it >= MIN_STREAK && view.players.any { other -> !other.mine && !other.removed } }
+    var asking by remember { mutableStateOf(false) }
+    // Without network the others would never know.
+    TextButton({ asking = true }, modifier, enabled = connected) {
+        Text(strings.abandonGame, color = if (connected) MaterialTheme.colorScheme.error else Color.Unspecified)
+    }
+    if (asking) Confirm(strings.abandonQuestion(streak), strings.abandon, { asking = false }, onLeave)
 }
 
 /** Button that leaves the lobby after a confirmation. */

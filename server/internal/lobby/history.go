@@ -23,13 +23,28 @@ func (h *Hub) Played(ctx context.Context, user, member string) ([]*game.Lobby, e
 	return list, nil
 }
 
+// Streak counts the games an account has won in a row.
+func (h *Hub) Streak(ctx context.Context, user string) (int, error) {
+	var quit time.Time
+	if h.Quits != nil {
+		var err error
+		if quit, err = h.Quits.QuitAt(ctx, user); err != nil {
+			return 0, err
+		}
+	}
+	played, err := h.Played(ctx, user, "")
+	if err != nil {
+		return 0, err
+	}
+	return game.Streak(played, user, quit), nil
+}
+
 // refreshStreak shows in a lobby the games an account has won in a row.
 func (h *Hub) refreshStreak(ctx context.Context, r *room, user string) error {
-	played, err := h.Played(ctx, user, "")
+	streak, err := h.Streak(ctx, user)
 	if err != nil {
 		return err
 	}
-	streak := game.Streak(played, user)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	next, err := clone(r.state)

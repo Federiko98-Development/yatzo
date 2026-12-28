@@ -29,6 +29,12 @@ type Hub struct {
 	// IsAdmin tells which accounts wear a crown. Nil: none.
 	IsAdmin func(ctx context.Context, user string) bool
 
+	// Quits remembers who abandons a game. Nil: nobody has an account.
+	Quits interface {
+		MarkQuit(ctx context.Context, user string) error
+		QuitAt(ctx context.Context, user string) (time.Time, error) // zero for never
+	}
+
 	mu    sync.Mutex
 	rooms map[string]*room
 }

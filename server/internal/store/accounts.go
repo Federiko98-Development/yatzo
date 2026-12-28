@@ -129,3 +129,5 @@ func (s *Store) Players(ctx context.Context) ([]account.Player, error) {
 	}
 	return list, err
 }
+
+func (s *Store) MarkQuit(ctx context.Context, user string) error { return s.q.MarkQuit(ctx, user) }

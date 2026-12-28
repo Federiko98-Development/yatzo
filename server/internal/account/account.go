@@ -35,6 +35,7 @@ type User struct {
 	Premium   bool
 	LastSeen  *time.Time // the day, nil when it was before they were kept
 	DiceSets  int        // one bit for each look of the dice
+	QuitAt    *time.Time // the last abandoned game, nil without any
 }
 
 // Player is an account as the admin page shows it.
@@ -71,6 +72,8 @@ type Store interface {
 	DeleteUser(ctx context.Context, id string) error
 	// MarkSeen records that the user is here today.
 	MarkSeen(ctx context.Context, user string) error
+	// MarkQuit records that the user has just abandoned a game.
+	MarkQuit(ctx context.Context, user string) error
 	// Players lists every account, the last seen first.
 	Players(ctx context.Context) ([]Player, error)
 
@@ -121,7 +124,23 @@ func New(o Options, store Store, mail Mailer, lobbies *lobby.Hub) (*Service, err
 	}
 	s := &Service{store: store, mail: mail, lobbies: lobbies, wa: wa, secure: o.Secure, admins: o.Admins}
 	lobbies.IsAdmin = s.isAdmin
+	if store != nil {
+		lobbies.Quits = quits{store}
+	}
 	return s, nil
+}
+
+// quits tells the lobbies who has abandoned a game.
+type quits struct{ store Store }
+
+func (q quits) MarkQuit(ctx context.Context, user string) error { return q.store.MarkQuit(ctx, user) }
+
+func (q quits) QuitAt(ctx context.Context, user string) (time.Time, error) {
+	u, err := q.store.User(ctx, user)
+	if err != nil || u.QuitAt == nil {
+		return time.Time{}, err
+	}
+	return *u.QuitAt, nil
 }
 
 func (s *Service) isAdmin(ctx context.Context, id string) bool {

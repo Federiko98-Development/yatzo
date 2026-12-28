@@ -366,9 +366,13 @@ func TestStreak(t *testing.T) {
 		{[]*Lobby{alone, tied, lost, won}, 2}, // in any order, without the game nobody else finished
 		{[]*Lobby{won, tied, played(5, 6)}, 0},
 	} {
-		if got := Streak(c.games, "u1"); got != c.want {
+		if got := Streak(c.games, "u1", time.Time{}); got != c.want {
 			t.Errorf("streak %d, want %d", got, c.want)
 		}
+	}
+
+	if got := Streak([]*Lobby{won, tied}, "u1", won.Ended); got != 1 {
+		t.Errorf("only what was won after abandoning a game counts, not %d", got)
 	}
 
 	l := played(20, 10)
@@ -381,5 +385,27 @@ func TestStreak(t *testing.T) {
 	}
 	if l.Players[0].Streak != 3 || l.Players[1].Streak != 0 || l.SetStreak("u1", 1) {
 		t.Errorf("after the reveal: %+v", l.Players)
+	}
+}
+
+func TestQuits(t *testing.T) {
+	l := &Lobby{Phase: Playing, Players: []Player{{Owner: "anna", User: "u1"}, {Owner: "anna"}, {Owner: "bruno"}}}
+	for _, c := range []struct {
+		phase   Phase
+		member  string
+		removed bool // the other player has already left
+		want    string
+	}{
+		{Waiting, "anna", false, ""},
+		{Playing, "anna", false, "u1"},
+		{Finished, "anna", false, "u1"},
+		{Revealed, "anna", false, ""},
+		{Playing, "bruno", false, ""}, // a guest
+		{Playing, "anna", true, ""},
+	} {
+		l.Phase, l.Players[2].Removed = c.phase, c.removed
+		if got := l.Quits(c.member); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
 	}
 }

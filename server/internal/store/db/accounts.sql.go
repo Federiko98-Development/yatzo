@@ -106,6 +106,15 @@ func (q *Queries) ExtendSession(ctx context.Context, arg ExtendSessionParams) er
 	return err
 }
 
+const markQuit = `-- name: MarkQuit :exec
+UPDATE users SET quit_at = now() WHERE id = $1
+`
+
+func (q *Queries) MarkQuit(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, markQuit, id)
+	return err
+}
+
 const markSeen = `-- name: MarkSeen :exec
 UPDATE users SET last_seen = current_date WHERE id = $1 AND last_seen IS DISTINCT FROM current_date
 `
@@ -151,7 +160,7 @@ WITH played AS (
     WHERE phase = 'revealed' AND p ->> 'user' IS NOT NULL AND p -> 'removed' IS NULL
     GROUP BY 1
 )
-SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen, users.dice_sets,
+SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen, users.dice_sets, users.quit_at,
        (SELECT count(*) FROM passkeys WHERE passkeys.user_id = users.id) AS passkeys,
        (SELECT count(*) FROM solo_games WHERE solo_games.user_id = users.id) AS solo_games,
        coalesce(played.games, 0)::bigint AS lobby_games
@@ -187,6 +196,7 @@ func (q *Queries) Players(ctx context.Context) ([]PlayersRow, error) {
 			&i.User.Premium,
 			&i.User.LastSeen,
 			&i.User.DiceSets,
+			&i.User.QuitAt,
 			&i.Passkeys,
 			&i.SoloGames,
 			&i.LobbyGames,
@@ -297,7 +307,7 @@ func (q *Queries) SoloGames(ctx context.Context, userID string) ([]SoloGame, err
 }
 
 const user = `-- name: User :one
-SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets FROM users WHERE id = $1
+SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets, quit_at FROM users WHERE id = $1
 `
 
 func (q *Queries) User(ctx context.Context, id string) (User, error) {
@@ -315,12 +325,13 @@ func (q *Queries) User(ctx context.Context, id string) (User, error) {
 		&i.Premium,
 		&i.LastSeen,
 		&i.DiceSets,
+		&i.QuitAt,
 	)
 	return i, err
 }
 
 const userByEmail = `-- name: UserByEmail :one
-SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets FROM users WHERE email = $1
+SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets, quit_at FROM users WHERE email = $1
 `
 
 func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
@@ -338,6 +349,7 @@ func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
 		&i.Premium,
 		&i.LastSeen,
 		&i.DiceSets,
+		&i.QuitAt,
 	)
 	return i, err
 }

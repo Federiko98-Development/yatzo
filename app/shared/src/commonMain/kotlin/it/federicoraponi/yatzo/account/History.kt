@@ -63,10 +63,6 @@ fun stats(games: List<PlayedGame>): Stats? {
     )
 }
 
-/** Latest lobby games won in a row, counted like the server does: one that nobody else finished is skipped. */
-fun winStreak(games: List<PlayedGame>) =
-    games.filter { it.results.size > 1 }.sortedByDescending { it.finishedAt }.takeWhile { it.won }.size
-
 /** Games known by the server, kept for when there is no network, plus those only on this device. */
 class History(private val server: Server, private val store: LocalStore, private val games: GuestGames) {
     private var remote by mutableStateOf(store.load<List<PlayedGame>>(KEY).orEmpty())

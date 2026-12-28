@@ -51,4 +51,5 @@ type User struct {
 	Premium   bool
 	LastSeen  *time.Time
 	DiceSets  int
+	QuitAt    *time.Time
 }

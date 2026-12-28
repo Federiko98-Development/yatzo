@@ -1,6 +1,9 @@
 package game
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // Won tells whether a player has the highest total, alone or tied. counts is
 // false when nobody else was left to beat.
@@ -12,12 +15,16 @@ func (l *Lobby) Won(p *Player) (won, counts bool) {
 	return won, l.active() > 1
 }
 
-// Streak counts the latest games won in a row by an account.
-func Streak(finished []*Lobby, user string) int {
+// Streak counts the latest games won in a row by an account, since the last
+// one it abandoned.
+func Streak(finished []*Lobby, user string, quit time.Time) int {
 	games := slices.Clone(finished)
 	slices.SortFunc(games, func(a, b *Lobby) int { return b.EndedAt().Compare(a.EndedAt()) })
 	streak := 0
 	for _, l := range games {
+		if !l.EndedAt().After(quit) {
+			break
+		}
 		won, counts := l.Won(l.PlayerOf(user, ""))
 		if !counts {
 			continue
@@ -28,6 +35,25 @@ func Streak(finished []*Lobby, user string) int {
 		streak++
 	}
 	return streak
+}
+
+// Quits gives the account of a member who would abandon the game by leaving
+// now: it has started, is not over, and someone else is still playing.
+func (l *Lobby) Quits(member string) string {
+	user, others := "", false
+	for _, p := range l.Players {
+		switch {
+		case p.Removed:
+		case p.Owner != member:
+			others = true
+		case p.User != "":
+			user = p.User
+		}
+	}
+	if !others || l.Phase == Waiting || l.Phase == Revealed {
+		return ""
+	}
+	return user
 }
 
 // SetStreak updates the streak of an account until the end of the game, which

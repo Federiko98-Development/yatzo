@@ -185,6 +185,9 @@ interface Strings {
     fun waitingFor(name: String): String
     val leaveLobby: String
     val leaveQuestion: String
+    val abandonGame: String
+    val abandon: String
+    fun abandonQuestion(streak: Int?): String
     val reconnecting: String
     fun round(number: Int): String
     val yourTurn: String
@@ -514,6 +517,10 @@ object ItalianStrings : Strings {
     override fun waitingFor(name: String) = "In attesa che $name inizi la partita"
     override val leaveLobby = "Esci dalla lobby"
     override val leaveQuestion = "Vuoi uscire? Se la partita è in corso non potrai più giocare."
+    override val abandonGame = "Abbandona partita"
+    override val abandon = "Abbandona"
+    override fun abandonQuestion(streak: Int?) = "Vuoi abbandonare la partita? Non potrai più rientrare e gli altri continueranno senza di te." +
+        if (streak == null) "" else "\n\nPerderai anche la tua serie di $streak vittorie."
     override val reconnecting = "Riconnessione…"
     override fun round(number: Int) = "Round $number di 13"
     override val yourTurn = "Tocca a te!"
@@ -885,6 +892,10 @@ object EnglishStrings : Strings {
     override fun waitingFor(name: String) = "Waiting for $name to start"
     override val leaveLobby = "Leave the lobby"
     override val leaveQuestion = "Leave? If the game has started you will not be able to play any more."
+    override val abandonGame = "Abandon the game"
+    override val abandon = "Abandon"
+    override fun abandonQuestion(streak: Int?) = "Abandon the game? You will not be able to come back, and the others will go on without you." +
+        if (streak == null) "" else "\n\nYou will also lose your streak of $streak wins."
     override val reconnecting = "Reconnecting…"
     override fun round(number: Int) = "Round $number of 13"
     override val yourTurn = "Your turn!"

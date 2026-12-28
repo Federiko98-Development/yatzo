@@ -50,6 +50,9 @@ SELECT * FROM solo_games WHERE user_id = $1;
 -- name: MarkSeen :exec
 UPDATE users SET last_seen = current_date WHERE id = $1 AND last_seen IS DISTINCT FROM current_date;
 
+-- name: MarkQuit :exec
+UPDATE users SET quit_at = now() WHERE id = $1;
+
 -- name: Players :many
 WITH played AS (
     SELECT p ->> 'user' AS user_id, count(*) AS games

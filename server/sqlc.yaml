@@ -22,6 +22,11 @@ sql:
               import: time
               type: Time
               pointer: true
+          - column: users.quit_at
+            go_type:
+              import: time
+              type: Time
+              pointer: true
           - column: lobbies.phase
             go_type: github.com/Federiko98-Development/yatzo/server/internal/game.Phase
           # pgx reads and writes these as JSON.

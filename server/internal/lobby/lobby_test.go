@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -212,6 +213,41 @@ func TestStreakInALobby(t *testing.T) {
 		t.Fatal(err)
 	}
 	anna.until("streak", func(m message) bool { return m.Players[0].Streak == 2 })
+
+	// Abandoning a game costs the streak.
+	quits := &fakeQuits{}
+	f.hub.Quits = quits
+	f.join(code, "bruno")
+	bruno := f.dial(code, "bruno")
+	anna.send(`{"type":"start"}`)
+	bruno.until("start", func(m message) bool { return m.Phase == game.Playing })
+	anna.send(`{"type":"leave"}`)
+	bruno.until("alone", func(m message) bool { return m.Players[0].Removed })
+	for range 100 {
+		if streak, err := f.hub.Streak(f.ctx, "u1"); err == nil && streak == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Error("who abandons a game keeps the streak")
+}
+
+type fakeQuits struct {
+	mu sync.Mutex
+	at map[string]time.Time
+}
+
+func (q *fakeQuits) MarkQuit(_ context.Context, user string) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.at = map[string]time.Time{user: time.Now()}
+	return nil
+}
+
+func (q *fakeQuits) QuitAt(_ context.Context, user string) (time.Time, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.at[user], nil
 }
 
 func TestAccess(t *testing.T) {

@@ -30,6 +30,8 @@ data class Profile(
     val diceSets: Int = 0,
     val passkeys: List<Passkey> = emptyList(),
     val admin: Boolean = false,
+    /** Lobby games won in a row. */
+    val streak: Int = 0,
 )
 
 @Serializable
