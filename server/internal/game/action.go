@@ -210,6 +210,10 @@ func (l *Lobby) contest(by string, a Action) error {
 	}
 	l.Last.ContestedBy = append(l.Last.ContestedBy, by)
 	l.Contest = &Contest{By: by}
+	if l.ContestsBy == nil {
+		l.ContestsBy = map[string]int{}
+	}
+	l.ContestsBy[by]++
 	return nil
 }
 
@@ -240,7 +244,26 @@ func (l *Lobby) canCorrect(by string) bool {
 func (l *Lobby) canAnswer(by string) bool { return l.canCorrect(by) || by == l.Host }
 
 func (l *Lobby) canContest(by string) bool {
+	if left := l.contestsLeft(by); left != nil && *left == 0 {
+		return false
+	}
 	return l.Last != nil && l.Contest == nil && !l.canCorrect(by) && !slices.Contains(l.Last.ContestedBy, by)
+}
+
+// contestsLeft is nil without a limit. A device has the contests of all its
+// players; who only watches counts as one.
+func (l *Lobby) contestsLeft(by string) *int {
+	if l.Options.MaxContests == nil {
+		return nil
+	}
+	players := 0
+	for _, p := range l.Players {
+		if p.Owner == by {
+			players++
+		}
+	}
+	left := max(0, *l.Options.MaxContests*max(1, players)-l.ContestsBy[by])
+	return &left
 }
 
 func (l *Lobby) skip(turn int) error {

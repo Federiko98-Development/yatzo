@@ -286,3 +286,48 @@ func TestClaimForgetFollow(t *testing.T) {
 		t.Errorf("still there: %s", data)
 	}
 }
+
+func TestContestLimit(t *testing.T) {
+	limit := func(n int) *Lobby {
+		l := New("ABC234", "anna", options, time.Now())
+		l.Options.MaxContests = &n
+		_ = l.Join("anna", "Anna", 0, false)
+		_ = l.Join("bruno", "Bruno", 0, false)
+		do(t, l, "bruno", Action{Type: "player.add", Name: "Carla"}) // two players on one phone
+		_ = l.Join("dario", "Dario", 0, true)
+		do(t, l, "anna", Action{Type: "start"})
+		do(t, l, "anna", score(l, rules.Sixes, 30))
+		return l
+	}
+	contest := func(l *Lobby, by string) {
+		t.Helper()
+		do(t, l, by, Action{Type: "contest", Version: l.Last.Version})
+		do(t, l, "anna", Action{Type: "contest.confirm"})
+	}
+	// A correction makes a version that could be contested again.
+	again := func(l *Lobby, value int) {
+		t.Helper()
+		do(t, l, "anna", Action{Type: "correct", Version: l.Last.Version, Move: rules.Move{Category: rules.Sixes, Value: value}})
+	}
+
+	none := limit(0)
+	refused(t, none, "bruno", Action{Type: "contest", Version: none.Last.Version}, everyone, ErrNotAllowed)
+	if last := none.View("bruno", everyone).Last; last == nil || last.CanContest {
+		t.Errorf("the move must be shown without a contest: %+v", last)
+	}
+
+	one := limit(1)
+	contest(one, "dario")
+	contest(one, "bruno")
+	again(one, 24)
+	refused(t, one, "dario", Action{Type: "contest", Version: one.Last.Version}, everyone, ErrNotAllowed)
+	do(t, one, "dario", Action{Type: "leave"})
+	_ = one.Join("dario", "Dario", 0, true)
+	refused(t, one, "dario", Action{Type: "contest", Version: one.Last.Version}, everyone, ErrNotAllowed)
+	if left := one.View("bruno", everyone).Last.ContestsLeft; left == nil || *left != 1 {
+		t.Errorf("two players on a phone have two contests: %v", left)
+	}
+	contest(one, "bruno")
+	again(one, 18)
+	refused(t, one, "bruno", Action{Type: "contest", Version: one.Last.Version}, everyone, ErrNotAllowed)
+}

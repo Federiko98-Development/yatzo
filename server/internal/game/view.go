@@ -47,7 +47,9 @@ type LastView struct {
 	Before     *rules.Move `json:"before,omitempty"`
 	StandIn    bool        `json:"standIn"` // entered by the host for an absent player
 	CanContest bool        `json:"canContest"`
-	CanCorrect bool        `json:"canCorrect"`
+	// How many more moves the receiver may contest, when there is a limit.
+	ContestsLeft *int `json:"contestsLeft,omitempty"`
+	CanCorrect   bool `json:"canCorrect"`
 	// The other used boxes, for a host correcting an absent player.
 	Used *[]rules.Category `json:"used,omitempty"`
 }
@@ -89,7 +91,7 @@ func (l *Lobby) View(to string, online func(member string) bool) View {
 		scorer := l.player(l.Last.Player)
 		v.Last = &LastView{
 			Player: l.Last.Player, Move: l.Last.Move, Version: l.Last.Version, Before: l.Last.Before, StandIn: l.Last.By != scorer.Owner,
-			CanContest: l.canContest(to), CanCorrect: l.canCorrect(to),
+			CanContest: l.canContest(to), ContestsLeft: l.contestsLeft(to), CanCorrect: l.canCorrect(to),
 		}
 		if v.Last.CanCorrect && scorer.Owner != to {
 			used := slices.DeleteFunc(scorer.Sheet.Used(), func(c rules.Category) bool { return c == l.Last.Move.Category })

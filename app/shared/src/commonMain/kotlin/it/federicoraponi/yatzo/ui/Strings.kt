@@ -28,6 +28,10 @@ interface Strings {
     val zeroYahtzeeRefused: String
     val diceHelpOption: String
     val diceHelpHint: String
+    val contestOption: String
+    val contestHint: String
+    val contestLimit: String
+    val noLimit: String
     val whereToScore: String
     val pickDice: String
     fun pickedDie(face: Int): String
@@ -195,7 +199,9 @@ interface Strings {
     fun scored(name: String): String
     fun corrected(name: String): String
     val extraBonus: String
-    val contest: String
+
+    /** [left] is null without a limit. */
+    fun contest(left: Int?): String
     fun contestedBy(name: String): String
     val contestPause: String
     val confirmMove: String
@@ -291,6 +297,10 @@ object ItalianStrings : Strings {
     override val zeroYahtzeeRefused = "In questa partita puoi segnare 0 qui solo quando è l'ultima casella."
     override val diceHelpOption = "Dove lo segno?"
     override val diceHelpHint = "Chi vuole può chiedere all'app quanto valgono i suoi dadi"
+    override val contestOption = "Contestazioni"
+    override val contestHint = "Chi ha un dubbio può mettere in pausa il gioco e far controllare una giocata"
+    override val contestLimit = "Quante a testa, in una partita"
+    override val noLimit = "Infinite"
     override val whereToScore = "Dove lo segno?"
     override val pickDice = "Tocca i cinque dadi che hai tirato"
     override fun pickedDie(face: Int) = "Togli il $face"
@@ -516,7 +526,7 @@ object ItalianStrings : Strings {
     override fun scored(name: String) = "$name ha segnato"
     override fun corrected(name: String) = "$name ha corretto"
     override val extraBonus = "Un altro Yahtzee!"
-    override val contest = "Contesta"
+    override fun contest(left: Int?) = if (left == null) "Contesta" else "Contesta ($left)"
     override fun contestedBy(name: String) = "$name contesta questa giocata"
     override val contestPause = "Il gioco è in pausa finché non si chiarisce."
     override val confirmMove = "È giusta"
@@ -656,6 +666,10 @@ object EnglishStrings : Strings {
     override val zeroYahtzeeRefused = "In this game you can score 0 here only when it is the last box."
     override val diceHelpOption = "Where do I score it?"
     override val diceHelpHint = "Anyone can ask the app what their dice are worth"
+    override val contestOption = "Contests"
+    override val contestHint = "Anyone in doubt can pause the game and have a move checked"
+    override val contestLimit = "How many each, in a game"
+    override val noLimit = "No limit"
     override val whereToScore = "Where do I score it?"
     override val pickDice = "Tap the five dice you rolled"
     override fun pickedDie(face: Int) = "Remove the $face"
@@ -881,7 +895,7 @@ object EnglishStrings : Strings {
     override fun scored(name: String) = "$name scored"
     override fun corrected(name: String) = "$name corrected"
     override val extraBonus = "Another Yahtzee!"
-    override val contest = "Contest"
+    override fun contest(left: Int?) = if (left == null) "Contest" else "Contest ($left)"
     override fun contestedBy(name: String) = "$name contests this move"
     override val contestPause = "The game is paused until this is settled."
     override val confirmMove = "It is right"

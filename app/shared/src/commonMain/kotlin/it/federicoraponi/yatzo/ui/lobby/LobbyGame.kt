@@ -531,7 +531,7 @@ private fun MoveToast(
                 { send(LobbyAction("contest", version = last.version)) },
                 enabled = connected,
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.inversePrimary),
-            ) { Text(strings.contest) }
+            ) { Text(strings.contest(last.contestsLeft)) }
         }
     }
 }
@@ -577,7 +577,7 @@ private fun ReviewSheet(
         MoveRow(view, last)
         if (last.canCorrect) BigButton(strings.correct, enabled = connected, onClick = onCorrect)
         if (last.canContest) {
-            BigButton(strings.contest, enabled = connected) {
+            BigButton(strings.contest(last.contestsLeft), enabled = connected) {
                 if (send(LobbyAction("contest", version = last.version))) onDismiss()
             }
         }

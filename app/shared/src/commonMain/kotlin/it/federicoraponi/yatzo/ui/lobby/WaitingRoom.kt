@@ -122,7 +122,9 @@ internal fun WaitingRoom(
         }
 
         SectionTitle(strings.rules)
-        OptionSwitches(view.options, enabled = view.host, lobby = true) { send(LobbyAction("options.set", options = it)) }
+        OptionSwitches(view.options, enabled = view.host, lobby = true) {
+            if (send(LobbyAction("options.set", options = it))) settings.update { copy(lobbyRules = it) }
+        }
         Spacer(Modifier.height(8.dp))
         BigButton(strings.guide, YatzoIcons.Help, main = false) { reading = true }
 

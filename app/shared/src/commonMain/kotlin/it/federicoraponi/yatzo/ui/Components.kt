@@ -1,5 +1,6 @@
 package it.federicoraponi.yatzo.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -162,7 +163,7 @@ fun SwitchItem(
 @Composable
 fun OptionSwitches(options: GameOptions, enabled: Boolean = true, lobby: Boolean = false, onChange: (GameOptions) -> Unit) {
     val strings = LocalStrings.current
-    val count = if (lobby) 4 else 3
+    val count = if (lobby) 5 else 3
     SwitchItem(strings.yahtzeeBonusOption, strings.yahtzeeBonusHint, options.yahtzeeBonus, 0, count, enabled) {
         onChange(options.copy(yahtzeeBonus = it))
     }
@@ -176,13 +177,25 @@ fun OptionSwitches(options: GameOptions, enabled: Boolean = true, lobby: Boolean
         SwitchItem(strings.diceHelpOption, strings.diceHelpHint, options.diceHelp, 3, count, enabled) {
             onChange(options.copy(diceHelp = it))
         }
+        val contests = options.maxContests != 0
+        SwitchItem(strings.contestOption, strings.contestHint, contests, 4, count, enabled) {
+            onChange(options.copy(maxContests = if (it) null else 0))
+        }
+        AnimatedVisibility(contests) {
+            Column {
+                SectionTitle(strings.contestLimit)
+                ChoiceRow(listOf(1 to "1", 3 to "3", null to strings.noLimit), options.maxContests, enabled) {
+                    onChange(options.copy(maxContests = it))
+                }
+            }
+        }
     }
 }
 
 /** Connected buttons to pick one of a few choices. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun <T> ChoiceRow(choices: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+fun <T> ChoiceRow(choices: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onSelect: (T) -> Unit) {
     Row(
         Modifier.widthIn(max = ContentWidth).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -192,12 +205,20 @@ fun <T> ChoiceRow(choices: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                 checked = value == selected,
                 onCheckedChange = { onSelect(value) },
                 modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                enabled = enabled,
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceBright,
+                    // Who cannot change it must still read the choice.
+                    disabledContainerColor =
+                        if (value == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceBright,
+                    disabledContentColor =
+                        if (value == selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             ) { Text(label, maxLines = 1) }
         }
     }

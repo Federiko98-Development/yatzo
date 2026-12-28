@@ -47,6 +47,9 @@ type Options struct {
 	ZeroYahtzeeLast bool `json:"zeroYahtzeeLast"`
 	// Not a rule: the app may tell the players where to score their dice.
 	DiceHelp bool `json:"diceHelp"`
+	// Not a rule: how many moves each player may contest in a game. Nil, as
+	// before the limit existed, is without limit; with 0 nobody can.
+	MaxContests *int `json:"maxContests,omitempty"`
 }
 
 // Move is a scored box. ExtraYahtzee is the die face (1-6) when the roll was a

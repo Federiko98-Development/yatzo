@@ -42,6 +42,8 @@ data class GameOptions(
     val zeroYahtzeeLast: Boolean = false,
     /** Not a rule: players of a lobby may ask the app where to score their dice. */
     val diceHelp: Boolean = true,
+    /** Not a rule: how many moves each player of a lobby may contest. Null is without limit, 0 is none. */
+    val maxContests: Int? = null,
 ) {
     companion object {
         val NewGame = GameOptions(zeroYahtzeeLast = true)

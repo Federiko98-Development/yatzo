@@ -93,22 +93,24 @@ type ContestRecord struct {
 }
 
 type Lobby struct {
-	Code      string          `json:"code"`
-	Phase     Phase           `json:"phase"`
-	Options   rules.Options   `json:"options"`
-	Host      string          `json:"host"`
-	Members   []Member        `json:"members"`
-	Players   []Player        `json:"players"` // in turn order
-	NextID    int             `json:"nextId"`
-	Current   string          `json:"current,omitempty"`
-	Turn      int             `json:"turn"`
-	Version   int             `json:"version"`
-	Last      *LastMove       `json:"last,omitempty"`
-	Contest   *Contest        `json:"contest,omitempty"`
-	Contests  []ContestRecord `json:"contests,omitempty"`
-	Next      string          `json:"next,omitempty"` // code of the rematch
-	CreatedAt time.Time       `json:"createdAt"`
-	Ended     time.Time       `json:"ended,omitzero"` // when the ranking was revealed
+	Code     string          `json:"code"`
+	Phase    Phase           `json:"phase"`
+	Options  rules.Options   `json:"options"`
+	Host     string          `json:"host"`
+	Members  []Member        `json:"members"`
+	Players  []Player        `json:"players"` // in turn order
+	NextID   int             `json:"nextId"`
+	Current  string          `json:"current,omitempty"`
+	Turn     int             `json:"turn"`
+	Version  int             `json:"version"`
+	Last     *LastMove       `json:"last,omitempty"`
+	Contest  *Contest        `json:"contest,omitempty"`
+	Contests []ContestRecord `json:"contests,omitempty"`
+	// Contests opened by each member. It outlives the member: leaving does not reset it.
+	ContestsBy map[string]int `json:"contestsBy,omitempty"`
+	Next       string         `json:"next,omitempty"` // code of the rematch
+	CreatedAt  time.Time      `json:"createdAt"`
+	Ended      time.Time      `json:"ended,omitzero"` // when the ranking was revealed
 }
 
 func New(code, host string, options rules.Options, now time.Time) *Lobby {

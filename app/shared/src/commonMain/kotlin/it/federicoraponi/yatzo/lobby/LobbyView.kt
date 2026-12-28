@@ -71,6 +71,8 @@ data class LastMove(
     val version: Int,
     val standIn: Boolean,
     val canContest: Boolean,
+    /** How many more moves this device may contest, when there is a limit. */
+    val contestsLeft: Int? = null,
     val canCorrect: Boolean,
     /** The other boxes of an absent player, when the host may correct. */
     val used: List<Category>? = null,

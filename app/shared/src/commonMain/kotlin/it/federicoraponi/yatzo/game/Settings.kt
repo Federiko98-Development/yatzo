@@ -35,9 +35,13 @@ data class Settings(
     val dice: DiceSet = DiceSet.Classic,
     /** Newer version whose notice has been closed. */
     val skippedVersion: String = "",
-    /** Rules chosen for the last game, proposed again for the next one. */
+    /** Rules chosen for the last game played alone, proposed again for the next one. */
     val rules: GameOptions = GameOptions.NewGame,
+    /** The same for the last lobby. Null before the first one, and in settings saved when [rules] was for both. */
+    val lobbyRules: GameOptions? = null,
 ) {
+    val newLobbyRules get() = lobbyRules ?: rules
+
     val hasDice get() = golden || logoTaps >= DICE_TAPS
 
     /** The dice to choose from. */
