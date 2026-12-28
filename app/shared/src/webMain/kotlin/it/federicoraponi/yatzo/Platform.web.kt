@@ -84,6 +84,7 @@ actual fun formatDate(millis: Long, language: String): String = localDate(millis
 class WebPlatform : Platform(pageOrigin(), WebPasskeyClient(), WebLocalStore()) {
     init {
         invite = inviteCode(pagePath())
+        groupInvite = groupInvite(pagePath())
         clearPath()
     }
 

@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openInvite(intent: Intent) {
-        intent.dataString?.let(::inviteCode)?.let { platform.invite = it }
+        val link = intent.dataString ?: return
+        inviteCode(link)?.let { platform.invite = it }
+        groupInvite(link)?.let { platform.groupInvite = it }
     }
 }

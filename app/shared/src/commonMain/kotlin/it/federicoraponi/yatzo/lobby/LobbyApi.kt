@@ -7,8 +7,8 @@ import it.federicoraponi.yatzo.rules.GameOptions
 import kotlinx.serialization.Serializable
 
 class LobbyApi(internal val server: Server) {
-    suspend fun create(name: String, avatar: Int, options: GameOptions): String =
-        code(server.call(HttpMethod.Post, "/lobbies", apiJson.encodeToString(Entry(name, avatar, options = options))))
+    suspend fun create(name: String, avatar: Int, options: GameOptions, group: String? = null): String =
+        code(server.call(HttpMethod.Post, "/lobbies", apiJson.encodeToString(Entry(name, avatar, options = options, group = group))))
 
     suspend fun preview(code: String): LobbyPreview =
         apiJson.decodeFromString(server.call(HttpMethod.Get, "/lobbies/$code"))
@@ -30,6 +30,7 @@ class LobbyApi(internal val server: Server) {
         val avatar: Int,
         val spectator: Boolean = false,
         val options: GameOptions? = null,
+        val group: String? = null,
     )
 
     @Serializable

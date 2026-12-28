@@ -18,6 +18,7 @@ import (
 	"github.com/Federiko98-Development/yatzo/server/internal/account"
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
 	"github.com/Federiko98-Development/yatzo/server/internal/game"
+	"github.com/Federiko98-Development/yatzo/server/internal/group"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
 	"github.com/Federiko98-Development/yatzo/server/internal/rules"
 	"github.com/Federiko98-Development/yatzo/server/internal/store"
@@ -86,7 +87,7 @@ func TestAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(config.Config{PublicURL: "http://localhost", WebDir: web}, db, hub, accounts)
+	h, err := New(config.Config{PublicURL: "http://localhost", WebDir: web}, db, hub, accounts, group.New(db, accounts, hub, "http://localhost"))
 	if err != nil {
 		t.Fatal(err)
 	}

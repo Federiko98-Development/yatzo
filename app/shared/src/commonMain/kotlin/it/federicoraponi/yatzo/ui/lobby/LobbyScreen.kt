@@ -65,6 +65,20 @@ fun LobbyScreen(
         onPauseOrDispose {}
     }
 
+    // Everyone must have found the dice for a digital game, and the others see how these look.
+    val look = settings.value.activeDice.takeIf { settings.value.hasDice }
+    LaunchedEffect(client, client.connected, look) {
+        if (client.connected && look != null) client.send(LobbyAction("dice.found", dice = look))
+    }
+    // It ends when someone refuses, or when the players change.
+    var proposed by remember(client) { mutableStateOf(false) }
+    LaunchedEffect(client.view?.proposal, client.view?.phase) {
+        val view = client.view ?: return@LaunchedEffect
+        val ended = proposed && view.proposal == null && view.phase == Phase.Waiting
+        proposed = view.proposal != null
+        if (ended) messages.showSnackbar(texts.digitalOff)
+    }
+
     val scope = rememberCoroutineScope()
     val request = remember { Request() }
     LaunchedEffect(request.error) { request.error?.let { messages.showSnackbar(texts.error(it)) } }

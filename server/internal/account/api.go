@@ -39,35 +39,36 @@ func (s *Service) Register(r gin.IRouter) {
 			httputil.Refuse(c, http.StatusTooManyRequests, "too_many_requests")
 		}
 	}
-	// signed passes the user of the session to the handler.
-	signed := func(handle func(*gin.Context, User)) gin.HandlerFunc {
-		return func(c *gin.Context) {
-			id := s.UserID(c.Request)
-			if id == "" {
-				httputil.Refuse(c, http.StatusUnauthorized, "signed_out")
-				return
-			}
-			user, err := s.store.User(c.Request.Context(), id)
-			if err != nil {
-				fail(c, err)
-				return
-			}
-			handle(c, user)
-		}
-	}
 	r.POST("/api/auth/code", limited, s.sendCode())
 	r.POST("/api/auth/verify", limited, s.verify)
 	r.POST("/api/auth/passkey/login/begin", limited, s.loginBegin)
 	r.POST("/api/auth/passkey/login/finish", limited, s.loginFinish)
-	r.POST("/api/auth/passkey/register/begin", signed(s.registerBegin))
-	r.POST("/api/auth/passkey/register/finish", signed(s.registerFinish))
-	r.DELETE("/api/auth/passkeys/:id", signed(s.deletePasskey))
+	r.POST("/api/auth/passkey/register/begin", s.Signed(s.registerBegin))
+	r.POST("/api/auth/passkey/register/finish", s.Signed(s.registerFinish))
+	r.DELETE("/api/auth/passkeys/:id", s.Signed(s.deletePasskey))
 	r.POST("/api/auth/logout", s.logout)
 
-	r.GET("/api/me", signed(s.me))
-	r.PATCH("/api/me", signed(s.updateMe))
-	r.DELETE("/api/me", signed(s.deleteMe))
-	r.POST("/api/games/import", signed(s.importGames))
+	r.GET("/api/me", s.Signed(s.me))
+	r.PATCH("/api/me", s.Signed(s.updateMe))
+	r.DELETE("/api/me", s.Signed(s.deleteMe))
+	r.POST("/api/games/import", s.Signed(s.importGames))
+}
+
+// Signed passes the user of the session to the handler.
+func (s *Service) Signed(handle func(*gin.Context, User)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id := s.UserID(c.Request)
+		if id == "" {
+			httputil.Refuse(c, http.StatusUnauthorized, "signed_out")
+			return
+		}
+		user, err := s.store.User(c.Request.Context(), id)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		handle(c, user)
+	}
 }
 
 // sendCode answers the same whether the address has an account or not.
@@ -317,6 +318,7 @@ type playedGame struct {
 	FinishedAt int64    `json:"finishedAt"`
 	Sheet      Sheet    `json:"sheet"` // of who asks
 	Results    []result `json:"results,omitempty"`
+	Digital    bool     `json:"digital,omitempty"`
 }
 
 type result struct {
@@ -343,7 +345,7 @@ func (s *Service) games(c *gin.Context) {
 	}
 	for _, l := range lobbies {
 		me := l.PlayerOf(user, member)
-		g := playedGame{Code: l.Code, FinishedAt: l.EndedAt().UnixMilli(), Sheet: Sheet{l.Options, me.Sheet}}
+		g := playedGame{Code: l.Code, Digital: l.Digital, FinishedAt: l.EndedAt().UnixMilli(), Sheet: Sheet{l.Options, me.Sheet}}
 		for _, p := range l.Players {
 			if !p.Removed {
 				g.Results = append(g.Results, result{p.Name, p.Avatar, p.Sheet.Score(l.Options).Total, p.ID == me.ID, p.Crown})

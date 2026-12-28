@@ -35,6 +35,9 @@ abstract class Platform(val baseUrl: String, val passkeys: PasskeyClient, val st
     /** Lobby code of the link that opened the app, until the app uses it. */
     var invite: String? by mutableStateOf(null)
 
+    /** The same for the link of a group. */
+    var groupInvite: String? by mutableStateOf(null)
+
     /** True when [scanCode] can read a QR code. */
     abstract val canScan: Boolean
 
@@ -61,6 +64,11 @@ expect fun formatDate(millis: Long, language: String): String
 expect fun BackHandler(onBack: () -> Unit)
 
 private val inviteLink = Regex("/j/([A-Za-z0-9]{6})/?$")
+
+private val groupLink = Regex("/g/([A-Za-z0-9]{10,})/?$")
+
+/** The invite in a link such as https://host/g/ABCDEFGHJKLM, or null. */
+fun groupInvite(link: String): String? = groupLink.find(link)?.groupValues?.get(1)
 
 /** The lobby code in a link such as https://host/j/ABC234, or null. */
 fun inviteCode(link: String): String? = inviteLink.find(link)?.groupValues?.get(1)?.uppercase()

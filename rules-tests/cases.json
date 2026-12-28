@@ -49,5 +49,15 @@
     { "name": "extra yahtzee without a first one", "moves": [["fours", 20, 4]] },
     { "name": "face out of range", "moves": [["yahtzee", 50], ["chance", 35, 7]] },
     { "name": "five sixes elsewhere while sixes is open", "moves": [["yahtzee", 50], ["chance", 30]] }
+  ],
+  "dice": [
+    { "name": "full house", "sheet": [], "dice": [3, 5, 3, 5, 3], "expect": {"ones": 0, "twos": 0, "threes": 9, "fours": 0, "fives": 10, "sixes": 0, "threeOfAKind": 19, "fourOfAKind": 0, "fullHouse": 25, "smallStraight": 0, "largeStraight": 0, "yahtzee": 0, "chance": 19} },
+    { "name": "small straight with a pair", "sheet": [], "dice": [2, 3, 4, 5, 2], "expect": {"ones": 0, "twos": 4, "threes": 3, "fours": 4, "fives": 5, "sixes": 0, "threeOfAKind": 0, "fourOfAKind": 0, "fullHouse": 0, "smallStraight": 30, "largeStraight": 0, "yahtzee": 0, "chance": 16} },
+    { "name": "large straight in any order", "sheet": [], "dice": [6, 2, 4, 3, 5], "expect": {"ones": 0, "twos": 2, "threes": 3, "fours": 4, "fives": 5, "sixes": 6, "threeOfAKind": 0, "fourOfAKind": 0, "fullHouse": 0, "smallStraight": 30, "largeStraight": 40, "yahtzee": 0, "chance": 20} },
+    { "name": "first yahtzee", "sheet": [], "dice": [4, 4, 4, 4, 4], "expect": {"ones": 0, "twos": 0, "threes": 0, "fours": 20, "fives": 0, "sixes": 0, "threeOfAKind": 20, "fourOfAKind": 20, "fullHouse": 0, "smallStraight": 0, "largeStraight": 0, "yahtzee": 50, "chance": 20} },
+    { "name": "joker with its upper box free", "sheet": [["yahtzee", 50]], "dice": [4, 4, 4, 4, 4], "expect": {"fours": 20} },
+    { "name": "joker with its upper box used", "sheet": [["yahtzee", 50], ["fours", 12]], "dice": [4, 4, 4, 4, 4], "expect": {"threeOfAKind": 20, "fourOfAKind": 20, "fullHouse": 25, "smallStraight": 30, "largeStraight": 40, "chance": 20} },
+    { "name": "another yahtzee without joker", "options": {"joker": false}, "sheet": [["yahtzee", 50]], "dice": [4, 4, 4, 4, 4], "expect": {"ones": 0, "twos": 0, "threes": 0, "fours": 20, "fives": 0, "sixes": 0, "threeOfAKind": 20, "fourOfAKind": 20, "fullHouse": 0, "smallStraight": 0, "largeStraight": 0, "chance": 20} },
+    { "name": "the yahtzee box is not for a zero", "options": {"zeroYahtzeeLast": true}, "sheet": [], "dice": [1, 1, 2, 3, 6], "expect": {"ones": 2, "twos": 2, "threes": 3, "fours": 0, "fives": 0, "sixes": 6, "threeOfAKind": 0, "fourOfAKind": 0, "fullHouse": 0, "smallStraight": 0, "largeStraight": 0, "chance": 13} }
   ]
 }

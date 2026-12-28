@@ -12,6 +12,19 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
+type Group struct {
+	ID        string
+	Name      string
+	Invite    string
+	CreatedAt time.Time
+}
+
+type GroupMember struct {
+	GroupID  string
+	UserID   string
+	JoinedAt time.Time
+}
+
 type Lobby struct {
 	Code      string
 	Phase     game.Phase

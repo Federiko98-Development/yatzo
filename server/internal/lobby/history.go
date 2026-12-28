@@ -127,6 +127,7 @@ func (h *Hub) rematch(ctx context.Context, r *room, member string) (string, erro
 	}
 	for !created {
 		l := game.New(newCode(), member, old.Options, time.Now())
+		l.Group = old.Group
 		if err := l.Follow(old, member); err != nil {
 			return "", err
 		}

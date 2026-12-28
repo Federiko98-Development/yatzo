@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 /** Runs the cases shared with the Go server. */
 class SharedRulesTest {
     @Serializable
-    private data class Cases(val allowed: List<Allowed>, val games: List<Game>, val rejected: List<Rejected>)
+    private data class Cases(val allowed: List<Allowed>, val games: List<Game>, val rejected: List<Rejected>, val dice: List<Dice>)
 
     @Serializable
     private data class Allowed(
@@ -42,6 +42,16 @@ class SharedRulesTest {
 
     @Serializable
     private data class Rejected(val name: String, val options: GameOptions = GameOptions(), val moves: List<JsonArray>)
+
+    /** The boxes left out are not allowed. */
+    @Serializable
+    private data class Dice(
+        val name: String,
+        val options: GameOptions = GameOptions(),
+        val sheet: List<JsonArray>,
+        val dice: List<Int>,
+        val expect: Map<Category, Int>,
+    )
 
     @Serializable
     private data class Expected(
@@ -82,6 +92,16 @@ class SharedRulesTest {
                 Expected(s.upper, s.upperBonus, s.lower, s.yahtzeeBonus, s.total, s.complete),
                 c.name,
             )
+        }
+    }
+
+    @Test
+    fun movesForRealDice() {
+        assertTrue(cases.dice.isNotEmpty())
+        for (c in cases.dice) {
+            val sheet = play(c.name, c.options, c.sheet)
+            val moves = Category.entries.mapNotNull { sheet.moveFor(it, c.dice) }.associate { it.category to it.value }
+            assertEquals(c.expect, moves, c.name)
         }
     }
 

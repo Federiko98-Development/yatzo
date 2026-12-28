@@ -1,5 +1,6 @@
 package it.federicoraponi.yatzo.lobby
 
+import it.federicoraponi.yatzo.designsystem.DiceSet
 import it.federicoraponi.yatzo.rules.Category
 import it.federicoraponi.yatzo.rules.GameOptions
 import it.federicoraponi.yatzo.rules.Move
@@ -34,6 +35,13 @@ data class LobbyView(
     val contests: List<ContestRecord> = emptyList(),
     /** Code of the rematch, when someone has asked for it. */
     val next: String? = null,
+    /** The server rolls the dice: nothing to contest or correct. */
+    val digital: Boolean = false,
+    /** Everyone here has found the dice, so a digital game can be proposed. */
+    val digitalReady: Boolean = false,
+    val proposal: Proposal? = null,
+    /** The dice of the current turn of a digital game. */
+    val table: Table? = null,
 ) {
     val currentPlayer get() = players.find { it.id == current }
 
@@ -89,6 +97,14 @@ data class LastMove(
     val before: Move? = null,
 )
 
+/** Someone would like a digital game. It starts when everyone has accepted. */
+@Serializable
+data class Proposal(val by: String, val mine: Boolean, val accepted: Boolean, val missing: List<String>)
+
+/** [number] is 0 before the first roll. [held] are positions in [dice]. */
+@Serializable
+data class Table(val number: Int, val dice: List<Int>, val held: List<Int>, val look: DiceSet = DiceSet.Classic)
+
 @Serializable
 data class Contest(val by: String, val canAnswer: Boolean)
 
@@ -121,6 +137,8 @@ data class LobbyAction(
     val version: Int? = null,
     val box: Category? = null,
     val move: Move? = null,
+    val held: List<Int>? = null,
+    val dice: DiceSet? = null,
 )
 
 /** Final positions: equal totals share the same one. */

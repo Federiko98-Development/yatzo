@@ -90,7 +90,7 @@ internal fun ProfileFields(
 }
 
 @Composable
-fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, onBack: () -> Unit, onEntered: (String) -> Unit) {
+fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, group: String?, onBack: () -> Unit, onEntered: (String) -> Unit) {
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
     val request = remember { Request() }
@@ -106,7 +106,7 @@ fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, onBack: () -> Unit
         ErrorText(request.error)
         BigButton(strings.create, YatzoIcons.AddPerson, enabled = name.isNotBlank() && !request.running) {
             settings.update { copy(name = name.trim(), avatar = avatar, lobbyRules = options) }
-            scope.launch { request.run { onEntered(api.create(name, avatar, options)) } }
+            scope.launch { request.run { onEntered(api.create(name, avatar, options, group)) } }
         }
     }
 }

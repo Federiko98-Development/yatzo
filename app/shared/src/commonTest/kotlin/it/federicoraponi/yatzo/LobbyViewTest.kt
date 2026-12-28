@@ -64,5 +64,8 @@ class LobbyViewTest {
     fun codeInLinks() {
         assertEquals("ABC234", inviteCode("https://yatzo.example/j/abc234"))
         assertNull(inviteCode("https://yatzo.example/"))
+        assertNull(inviteCode("https://yatzo.example/g/ABCDEFGH2345"))
+        assertEquals("ABCDEFGH2345", groupInvite("https://yatzo.example/g/ABCDEFGH2345"))
+        assertNull(groupInvite("https://yatzo.example/j/abc234"))
     }
 }

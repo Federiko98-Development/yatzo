@@ -13,6 +13,7 @@ import (
 
 	"github.com/Federiko98-Development/yatzo/server/internal/account"
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
+	"github.com/Federiko98-Development/yatzo/server/internal/group"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
 )
 
@@ -41,7 +42,7 @@ func newServer(t *testing.T, db Pinger) *httptest.Server {
 		PublicURL: "http://localhost", RPID: "localhost", RPOrigins: []string{"http://localhost"},
 		WebDir: dir, Version: "abc",
 		AndroidPackage: "it.example", AndroidFingerprints: []string{"AA:BB"},
-	}, db, hub, accounts)
+	}, db, hub, accounts, group.New(nil, accounts, hub, "http://localhost"))
 	if err != nil {
 		t.Fatal(err)
 	}

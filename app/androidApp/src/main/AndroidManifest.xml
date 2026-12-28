@@ -29,6 +29,7 @@
                 <data android:scheme="https" />
                 <data android:host="${host}" />
                 <data android:pathPrefix="/j/" />
+                <data android:pathPrefix="/g/" />
             </intent-filter>
         </activity>
         <provider

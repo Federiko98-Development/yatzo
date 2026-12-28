@@ -64,7 +64,9 @@ import it.federicoraponi.yatzo.ui.GuideSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.OptionSwitches
 import it.federicoraponi.yatzo.ui.Page
+import it.federicoraponi.yatzo.ui.SecretDice
 import it.federicoraponi.yatzo.ui.SectionTitle
+import it.federicoraponi.yatzo.ui.rememberDice
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -81,8 +83,12 @@ internal fun WaitingRoom(
     val strings = LocalStrings.current
     var adding by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf(false) }
+    var rolling by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    // The answers to a proposal are at the top.
+    LaunchedEffect(view.proposal != null) { if (view.proposal != null) scroll.animateScrollTo(0) }
     Page(strings.lobby(view.code), onBack, scroll) {
+        view.proposal?.let { ProposalNotice(it, send) }
         if (view.host) StartButtons(view, send) else WaitingForHost(view)
         Spacer(Modifier.height(12.dp))
         InviteCard(view.code, qr, open = view.host) { platform.share(it) }
@@ -128,12 +134,23 @@ internal fun WaitingRoom(
         }
         Spacer(Modifier.height(8.dp))
         BigButton(strings.guide, YatzoIcons.Help, main = false) { reading = true }
+        if (settings.value.hasDice) {
+            Spacer(Modifier.height(8.dp))
+            BigButton(strings.dice, YatzoIcons.Die, main = false) { rolling = true }
+        }
 
         Spacer(Modifier.height(16.dp))
         LeaveButton(onLeave, Modifier.align(Alignment.CenterHorizontally))
     }
 
     if (reading) GuideSheet(view.options) { reading = false }
+    if (rolling) {
+        SecretDice(rememberDice(null), settings, home = true, footer = {
+            if (view.digitalReady && view.proposal == null) {
+                ProposeButton { if (send(LobbyAction("digital.propose"))) rolling = false }
+            }
+        }) { rolling = false }
+    }
     if (adding) {
         var name by remember { mutableStateOf("") }
         var avatar by remember { mutableIntStateOf(view.players.size) }

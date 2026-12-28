@@ -25,6 +25,8 @@ data class PlayedGame(
     val sheet: Sheet,
     val code: String? = null,
     val results: List<GameResult> = emptyList(),
+    /** The app rolled the dice. */
+    val digital: Boolean = false,
 ) {
     val total get() = sheet.score.total
 

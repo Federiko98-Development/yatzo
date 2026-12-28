@@ -153,6 +153,65 @@ func (s Sheet) Play(o Options, m Move) (Sheet, error) {
 	return append(slices.Clone(s), m), nil
 }
 
+// MoveFor is the move that five real dice make in a box, or false when the
+// rules do not allow it. Unlike Allowed, here the dice tell everything.
+func (s Sheet) MoveFor(o Options, c Category, dice []int) (Move, bool) {
+	face := 0
+	if s.used(Yahtzee) && !slices.ContainsFunc(dice, func(d int) bool { return d != dice[0] }) {
+		face = dice[0]
+	}
+	allowed := s.Allowed(o, c, face)
+	if face != 0 {
+		if len(allowed) != 1 {
+			return Move{}, false
+		}
+		return Move{Category: c, Value: allowed[0], ExtraYahtzee: face}, true
+	}
+	value := worth(c, dice)
+	return Move{Category: c, Value: value}, slices.Contains(allowed, value)
+}
+
+// worth is the value of the dice in a box, without the joker.
+func worth(c Category, dice []int) int {
+	counts, sum := [7]int{}, 0
+	for _, d := range dice {
+		counts[d]++
+		sum += d
+	}
+	if i := slices.Index(upper, c); i >= 0 {
+		return counts[i+1] * (i + 1)
+	}
+	run, longest := 0, 0
+	for _, n := range counts[1:] {
+		if run++; n == 0 {
+			run = 0
+		}
+		longest = max(longest, run)
+	}
+	most := slices.Max(counts[:])
+	points := func(ok bool, value int) int {
+		if ok {
+			return value
+		}
+		return 0
+	}
+	switch c {
+	case ThreeOfAKind:
+		return points(most >= 3, sum)
+	case FourOfAKind:
+		return points(most >= 4, sum)
+	case FullHouse:
+		return points(slices.Contains(counts[:], 3) && slices.Contains(counts[:], 2), 25)
+	case SmallStraight:
+		return points(longest >= 4, 30)
+	case LargeStraight:
+		return points(longest >= 5, 40)
+	case Yahtzee:
+		return points(most == 5, yahtzeeValue)
+	}
+	return sum
+}
+
 // Replace corrects the move of box c, wherever it is. The later moves are
 // checked again, because the extra Yahtzees depend on what came before them.
 func (s Sheet) Replace(o Options, c Category, m Move) (Sheet, error) {

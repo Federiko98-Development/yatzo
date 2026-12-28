@@ -16,6 +16,7 @@ import (
 
 	"github.com/Federiko98-Development/yatzo/server/internal/account"
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
+	"github.com/Federiko98-Development/yatzo/server/internal/group"
 	"github.com/Federiko98-Development/yatzo/server/internal/httpapi"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
 	"github.com/Federiko98-Development/yatzo/server/internal/store"
@@ -47,6 +48,7 @@ func serve() error {
 
 	var db httpapi.Pinger
 	var users account.Store
+	var groups group.Store
 	var lobbies lobby.Store = lobby.NewMemoryStore()
 	if cfg.DatabaseURL != "" {
 		s, err := store.Open(ctx, cfg.DatabaseURL)
@@ -54,7 +56,7 @@ func serve() error {
 			return err
 		}
 		defer s.Close()
-		db, lobbies, users = s, s, s
+		db, lobbies, users, groups = s, s, s, s
 	} else {
 		slog.Warn("YATZO_DATABASE_URL is empty: running without a database")
 	}
@@ -69,7 +71,7 @@ func serve() error {
 		return err
 	}
 	go accounts.CleanUp(ctx)
-	handler, err := httpapi.New(cfg, db, hub, accounts)
+	handler, err := httpapi.New(cfg, db, hub, accounts, group.New(groups, accounts, hub, cfg.PublicURL))
 	if err != nil {
 		return err
 	}

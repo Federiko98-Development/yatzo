@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -140,6 +141,7 @@ internal fun LobbyGame(
     val dice = rememberDice(view.turn)
     var rolling by rememberSaveable { mutableStateOf(false) }
     var managing by remember { mutableStateOf(false) }
+    var dock by remember { mutableIntStateOf(0) }
     var reading by remember { mutableStateOf(false) }
     var asking by remember(view.turn) { mutableStateOf(false) }
     var cheer by remember { mutableStateOf<Cheer?>(null) }
@@ -228,7 +230,7 @@ internal fun LobbyGame(
                     )
                     GuideButton { reading = true }
                     if (mine.isNotEmpty()) GridButton(settings, wide)
-                    if (settings.value.hasDice && view.phase == Phase.Playing && mine.isNotEmpty()) {
+                    if (settings.value.hasDice && !view.digital && view.phase == Phase.Playing && mine.isNotEmpty()) {
                         RollDiceButton { rolling = true }
                     }
                 }
@@ -247,16 +249,21 @@ internal fun LobbyGame(
                 val shown = mine.find { it.id == openSheet }
                 if (shown != null) {
                     // Always there, so that the sheet does not move when the turn passes.
-                    if (view.options.diceHelp && view.phase == Phase.Playing) {
+                    if (view.options.diceHelp && !view.digital && view.phase == Phase.Playing) {
                         Row(Modifier.fillMaxWidth(), Arrangement.Center) {
                             DiceHelpButton(enabled = canScore && shown.id == view.current) { asking = true }
                         }
                     }
                     val sheet = view.sheet(shown)
                     val pick: ((Category) -> Unit)? =
-                        if (canScore && shown.id == view.current) ({ editing = it }) else null
+                        when {
+                            !canScore || shown.id != view.current -> null
+                            !view.digital -> ({ editing = it })
+                            (view.table?.number ?: 0) > 0 -> ({ asking = true })
+                            else -> null
+                        }
                     val fix: ((Category) -> Unit)? =
-                        if (connected && view.contest == null) ({ fixing = it }) else null
+                        if (connected && view.contest == null && !view.digital) ({ fixing = it }) else null
                     SheetView(sheet, wide, note = shown.name.takeIf { mine.size > 1 }, secret = true, pick, fix)
                     if (mine.size > 1) {
                         TextButton({ openSheet = null }, Modifier.align(Alignment.CenterHorizontally)) {
@@ -267,16 +274,26 @@ internal fun LobbyGame(
                     PassThePhone(view) { openSheet = it }
                 }
                 AbandonButton(view, connected, onLeave, Modifier.align(Alignment.CenterHorizontally))
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(24.dp + with(LocalDensity.current) { dock.toDp() }))
             }
         }
         if (rolling) SecretDice(dice, settings) { rolling = false }
         Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 12.dp)) {
-            TurnToast(turnText, view.turn, turnToast && view.contest == null, { turnToast = false }) {
+            // In a digital game the dice already say whose turn it is.
+            TurnToast(turnText, view.turn, turnToast && view.contest == null && !view.digital, { turnToast = false }) {
                 turnToast = false
                 scope.launch { scroll.animateScrollTo(0) }
             }
             MoveToast(view, toast && view.contest == null, correction, connected, send) { toast = false }
+            val table = view.table
+            if (table != null) {
+                DiceDock(
+                    view, table, connected, settings.value.vibration, send,
+                    Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).onSizeChanged { dock = it.height },
+                ) { asking = true }
+            } else {
+                dock = 0
+            }
         }
         CheerOthers(view) { cheer = it }
         CheerOverlay(cheer) { cheer = null }
@@ -289,7 +306,12 @@ internal fun LobbyGame(
     }
     if (current != null && asking && canScore) {
         val sheet = view.sheet(current)
-        DiceHelp(sheet, dice.result, onDismiss = { asking = false }) { play(sheet, it) }
+        val table = view.table
+        if (table == null) {
+            DiceHelp(sheet, dice.result, onDismiss = { asking = false }) { play(sheet, it) }
+        } else if (table.number > 0) {
+            DiceHelp(sheet, table.dice, table.look, { asking = false }) { play(sheet, it) }
+        }
     }
     if (reading) GuideSheet(view.options) { reading = false }
     val used = view.standInUsed

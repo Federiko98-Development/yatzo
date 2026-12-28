@@ -3,10 +3,12 @@ package httputil
 
 import (
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/time/rate"
+	"rsc.io/qr"
 )
 
 // LimitBody refuses request bodies longer than size bytes.
@@ -49,4 +51,25 @@ func (l *Limits) Of(key string) *rate.Limiter {
 		l.byKey[key] = limiter
 	}
 	return limiter
+}
+
+// QR gives the rows of a code with dark (1) and light (0) squares: the app draws them.
+func QR(link string) ([]string, error) {
+	code, err := qr.Encode(link, qr.M)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]string, code.Size)
+	for y := range rows {
+		var row strings.Builder
+		for x := range code.Size {
+			if code.Black(x, y) {
+				row.WriteByte('1')
+			} else {
+				row.WriteByte('0')
+			}
+		}
+		rows[y] = row.String()
+	}
+	return rows, nil
 }

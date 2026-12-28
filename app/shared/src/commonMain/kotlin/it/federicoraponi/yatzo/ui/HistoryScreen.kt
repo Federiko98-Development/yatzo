@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,10 @@ private const val PAGE = 30
 @Composable
 fun HistoryScreen(platform: Platform, history: History, signedIn: Boolean, onProfile: () -> Unit, onBack: () -> Unit) {
     val strings = LocalStrings.current
-    val games = history.all
+    var digital by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // Two kinds of game are told apart only by who has played both.
+    val both = history.all.any { it.digital } && history.all.any { !it.digital }
+    val games = if (both && digital != null) history.all.filter { it.digital == digital } else history.all
     val summary = remember(games) { stats(games) }
     var reading by remember { mutableStateOf<PlayedGame?>(null) }
     var shown by remember { mutableIntStateOf(PAGE) }
@@ -54,6 +58,10 @@ fun HistoryScreen(platform: Platform, history: History, signedIn: Boolean, onPro
         if (summary == null) {
             Text(strings.noGames, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
         } else {
+            if (both) {
+                ChoiceRow(listOf(null to strings.allGames, false to strings.tableGames, true to strings.digitalGames), digital) { digital = it }
+                Spacer(Modifier.height(8.dp))
+            }
             StatsGrid(summary)
             SectionTitle(strings.gamesTitle)
             val visible = games.take(shown)
@@ -98,7 +106,7 @@ private fun StatsGrid(stats: Stats) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StatTile(value: String, label: String, main: Boolean, modifier: Modifier) {
+internal fun StatTile(value: String, label: String, main: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Card(
         modifier.semantics(mergeDescendants = true) {},

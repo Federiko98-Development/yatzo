@@ -33,6 +33,19 @@ interface Strings {
     val contestLimit: String
     val noLimit: String
     val whereToScore: String
+    val whereToScoreThese: String
+    val digitalGame: String
+    val digitalAbout: String
+    val propose: String
+    val accept: String
+    val noThanks: String
+    val digitalOff: String
+    val rollAgain: String
+    val scoreDice: String
+    fun proposes(name: String): String
+    fun waitingAnswers(names: String): String
+    fun isRolling(name: String): String
+    fun aboutToRoll(name: String): String
     val pickDice: String
     fun pickedDie(face: Int): String
     val clearDice: String
@@ -124,10 +137,14 @@ interface Strings {
     val goldenDie: String
     val goldenFound: String
     val goldWon: String
-    val useGold: String
     fun name(dice: DiceSet): String
     fun diceWon(dice: DiceSet): String
-    val useDice: String
+    val useNow: String
+    val useGoldAll: String
+    val useGoldDice: String
+    val later: String
+    val yourDice: String
+    val yourDiceHint: String
     val scoreHidden: String
     val showScore: String
     val holdToPeek: String
@@ -256,6 +273,45 @@ interface Strings {
     val importYes: String
     val importNo: String
     val history: String
+    val groups: String
+    val groupsAbout: String
+    val groupsSignIn: String
+    val createGroup: String
+    val groupName: String
+    val gatheringTile: String
+    val gathering: String
+    val playWithGroup: String
+    val inviteToGroup: String
+    val groupInvite: String
+    val groupInviteHint: String
+    val joinGroup: String
+    val joinGroupHint: String
+    val renameGroup: String
+    val save: String
+    val leaveGroup: String
+    val leaveGroupQuestion: String
+    val lastLeavesQuestion: String
+    val removeFromGroup: String
+    val membersTitle: String
+    val neverTogether: String
+    val groupStatsHint: String
+    val records: String
+    val headToHead: String
+    val winsInGroup: String
+    val allGames: String
+    val tableGames: String
+    val digitalGames: String
+    val noName: String
+    fun nameOrNone(name: String) = name.ifEmpty { noName }
+    fun membersCount(members: Int): String
+    fun rankingOf(games: Int): String
+    fun gamesAndAverage(games: Int, average: Int): String
+    fun wins(count: Int): String
+    fun record(kind: String): String?
+    fun against(name: String): String
+    fun duel(games: Int, draws: Int): String
+    fun invitedBy(names: List<String>): String
+    fun removeFromGroupQuestion(name: String): String
     val gamesTitle: String
     val noGames: String
     val historyHint: String
@@ -307,6 +363,19 @@ object ItalianStrings : Strings {
     override val contestLimit = "Quante a testa, in una partita"
     override val noLimit = "Infinite"
     override val whereToScore = "Dove lo segno?"
+    override val whereToScoreThese = "Dove li segni?"
+    override val digitalGame = "Sfida digitale"
+    override val digitalAbout = "I dadi li tira l'app, un turno alla volta e davanti a tutti. I punti si contano da soli, quindi non si contesta nulla."
+    override val propose = "Proponi"
+    override val accept = "Accetta"
+    override val noThanks = "No, grazie"
+    override val digitalOff = "La sfida digitale non è partita"
+    override val rollAgain = "Tira ancora"
+    override val scoreDice = "Segna"
+    override fun proposes(name: String) = "$name propone una sfida digitale"
+    override fun waitingAnswers(names: String) = "In attesa di $names"
+    override fun isRolling(name: String) = "$name sta tirando"
+    override fun aboutToRoll(name: String) = "Tocca a $name"
     override val pickDice = "Tocca i cinque dadi che hai tirato"
     override fun pickedDie(face: Int) = "Togli il $face"
     override val clearDice = "Ricomincia"
@@ -450,7 +519,6 @@ object ItalianStrings : Strings {
     override val goldenDie = "Dado d'oro"
     override val goldenFound = "Hai vinto. È oro, anche nelle lobby"
     override val goldWon = "Hai sbloccato il tema Oro e i dadi d'oro"
-    override val useGold = "Usa il tema Oro"
     override fun name(dice: DiceSet) = when (dice) {
         DiceSet.Classic -> "Classici"
         DiceSet.Rainbow -> "Arcobaleno"
@@ -459,7 +527,12 @@ object ItalianStrings : Strings {
         DiceSet.Gold -> "Oro"
     }
     override fun diceWon(dice: DiceSet) = "Hai sbloccato i dadi ${name(dice)}"
-    override val useDice = "Usa questi dadi"
+    override val useNow = "Usali subito"
+    override val useGoldAll = "Usa tema e dadi"
+    override val useGoldDice = "Solo i dadi"
+    override val later = "Più tardi"
+    override val yourDice = "I tuoi dadi"
+    override val yourDiceHint = "Li usi qui e nelle partite"
     override val scoreHidden = "Punteggio nascosto"
     override val showScore = "Mostra il punteggio"
     override val holdToPeek = "Tieni premuto l'occhio per vedere"
@@ -568,6 +641,9 @@ object ItalianStrings : Strings {
         "too_many_passkeys" -> "Hai già molte passkey: rimuovine una."
         "signed_out" -> "La sessione è scaduta: accedi di nuovo."
         "not_found" -> "Nessuna lobby con questo codice."
+        "group_not_found" -> "Questo gruppo non c'è, o l'invito non vale più."
+        "group_full" -> "Il gruppo è al completo."
+        "too_many_groups" -> "Fai già parte di troppi gruppi."
         "not_member" -> "Non fai parte di questa lobby."
         "already_started" -> "La partita è già iniziata."
         "full" -> "La lobby è al completo."
@@ -607,6 +683,52 @@ object ItalianStrings : Strings {
     override val importYes = "Aggiungi"
     override val importNo = "No, lasciale qui"
     override val history = "Storico"
+    override val groups = "Gruppi"
+    override val groupsAbout = "Metti insieme le persone con cui giochi di solito: la classifica, i testa a testa e i record si riempiono da soli, partita dopo partita."
+    override val groupsSignIn = "Per i gruppi serve un account."
+    override val createGroup = "Crea un gruppo"
+    override val groupName = "Nome del gruppo"
+    override val gatheringTile = "Si gioca!"
+    override val gathering = "Si gioca!"
+    override val playWithGroup = "Gioca con il gruppo"
+    override val inviteToGroup = "Invita nel gruppo"
+    override val groupInvite = "Invito a un gruppo"
+    override val groupInviteHint = "Chi apre il link o inquadra il codice può entrare nel gruppo."
+    override val joinGroup = "Entra nel gruppo"
+    override val joinGroupHint = "Nel gruppo si vedono il tuo nome e i risultati delle partite che avete giocato insieme, anche quelle passate."
+    override val renameGroup = "Cambia nome al gruppo"
+    override val save = "Salva"
+    override val leaveGroup = "Esci dal gruppo"
+    override val leaveGroupQuestion = "Vuoi uscire dal gruppo? Le tue partite restano nel tuo storico."
+    override val lastLeavesQuestion = "Nel gruppo ci sei solo tu: se esci viene eliminato."
+    override val removeFromGroup = "Togli dal gruppo"
+    override val membersTitle = "Chi c'è"
+    override val neverTogether = "Nessuna partita con il gruppo"
+    override val groupStatsHint = "Contano le partite con almeno due di voi. Vince chi fa più punti tra i membri del gruppo."
+    override val records = "Record"
+    override val headToHead = "Testa a testa"
+    override val winsInGroup = "Vittorie"
+    override val allGames = "Tutte"
+    override val tableGames = "Al tavolo"
+    override val digitalGames = "Digitali"
+    override val noName = "Senza nome"
+    override fun membersCount(members: Int) = if (members == 1) "1 persona" else "$members persone"
+    override fun rankingOf(games: Int) = if (games == 1) "Classifica · 1 partita" else "Classifica · $games partite"
+    override fun gamesAndAverage(games: Int, average: Int) = (if (games == 1) "1 partita" else "$games partite") + " · media $average"
+    override fun wins(count: Int) = if (count == 1) "vittoria" else "vittorie"
+    override fun record(kind: String) = when (kind) {
+        "best" -> "Punteggio più alto"
+        "worst" -> "Punteggio più basso"
+        "gap" -> "Distacco più grande"
+        "streak" -> "Più vittorie di fila"
+        "yahtzees" -> "Più Yahtzee"
+        else -> null
+    }
+    override fun against(name: String) = "Contro $name"
+    override fun duel(games: Int, draws: Int) =
+        (if (games == 1) "1 partita" else "$games partite") + if (draws > 0) " · $draws pari" else ""
+    override fun invitedBy(names: List<String>) = if (names.size == 1) "Nel gruppo c'è ${names[0]}." else "Nel gruppo ci sono ${names.joinToString()}."
+    override fun removeFromGroupQuestion(name: String) = "Vuoi togliere $name dal gruppo? Il vecchio link di invito smette di funzionare."
     override val gamesTitle = "Partite"
     override val noGames = "Qui troverai le partite finite."
     override val historyHint = "Le partite sono legate a questo dispositivo. Con un account le ritrovi ovunque."
@@ -682,6 +804,19 @@ object EnglishStrings : Strings {
     override val contestLimit = "How many each, in a game"
     override val noLimit = "No limit"
     override val whereToScore = "Where do I score it?"
+    override val whereToScoreThese = "Where do you score them?"
+    override val digitalGame = "Digital game"
+    override val digitalAbout = "The app rolls the dice, one turn at a time and in front of everyone. The points count themselves, so there is nothing to contest."
+    override val propose = "Propose"
+    override val accept = "Accept"
+    override val noThanks = "No, thanks"
+    override val digitalOff = "The digital game has not started"
+    override val rollAgain = "Roll again"
+    override val scoreDice = "Score"
+    override fun proposes(name: String) = "$name proposes a digital game"
+    override fun waitingAnswers(names: String) = "Waiting for $names"
+    override fun isRolling(name: String) = "$name is rolling"
+    override fun aboutToRoll(name: String) = "It's $name's turn"
     override val pickDice = "Tap the five dice you rolled"
     override fun pickedDie(face: Int) = "Remove the $face"
     override val clearDice = "Start again"
@@ -825,7 +960,6 @@ object EnglishStrings : Strings {
     override val goldenDie = "Golden die"
     override val goldenFound = "You win. It's gold, in lobbies too"
     override val goldWon = "You have unlocked the Gold theme and the gold dice"
-    override val useGold = "Use the Gold theme"
     override fun name(dice: DiceSet) = when (dice) {
         DiceSet.Classic -> "Classic"
         DiceSet.Rainbow -> "Rainbow"
@@ -834,7 +968,12 @@ object EnglishStrings : Strings {
         DiceSet.Gold -> "Gold"
     }
     override fun diceWon(dice: DiceSet) = "You have unlocked the ${name(dice)} dice"
-    override val useDice = "Use these dice"
+    override val useNow = "Use them now"
+    override val useGoldAll = "Use theme and dice"
+    override val useGoldDice = "Only the dice"
+    override val later = "Later"
+    override val yourDice = "Your dice"
+    override val yourDiceHint = "You use them here and in games"
     override val scoreHidden = "Score hidden"
     override val showScore = "Show the score"
     override val holdToPeek = "Hold the eye to see it"
@@ -943,6 +1082,9 @@ object EnglishStrings : Strings {
         "too_many_passkeys" -> "You already have many passkeys: remove one."
         "signed_out" -> "Your session has expired: sign in again."
         "not_found" -> "No lobby with this code."
+        "group_not_found" -> "This group does not exist, or the invite is no longer valid."
+        "group_full" -> "The group is full."
+        "too_many_groups" -> "You are already in too many groups."
         "not_member" -> "You are not in this lobby."
         "already_started" -> "The game has already started."
         "full" -> "The lobby is full."
@@ -982,6 +1124,52 @@ object EnglishStrings : Strings {
     override val importYes = "Add"
     override val importNo = "No, leave them here"
     override val history = "History"
+    override val groups = "Groups"
+    override val groupsAbout = "Bring together the people you usually play with: the ranking, the head-to-heads and the records fill up by themselves, game after game."
+    override val groupsSignIn = "Groups need an account."
+    override val createGroup = "Create a group"
+    override val groupName = "Name of the group"
+    override val gatheringTile = "Game on!"
+    override val gathering = "Game on!"
+    override val playWithGroup = "Play with the group"
+    override val inviteToGroup = "Invite to the group"
+    override val groupInvite = "Invite to a group"
+    override val groupInviteHint = "Anyone who opens the link or scans the code can join the group."
+    override val joinGroup = "Join the group"
+    override val joinGroupHint = "The group sees your name and the results of the games you played together, past ones included."
+    override val renameGroup = "Rename the group"
+    override val save = "Save"
+    override val leaveGroup = "Leave the group"
+    override val leaveGroupQuestion = "Leave the group? Your games stay in your history."
+    override val lastLeavesQuestion = "You are the only one in the group: if you leave, it is deleted."
+    override val removeFromGroup = "Remove from the group"
+    override val membersTitle = "Who is here"
+    override val neverTogether = "No games with the group"
+    override val groupStatsHint = "Games with at least two of you count. The win goes to the best score among the members of the group."
+    override val records = "Records"
+    override val headToHead = "Head to head"
+    override val winsInGroup = "Wins"
+    override val allGames = "All"
+    override val tableGames = "Table"
+    override val digitalGames = "Digital"
+    override val noName = "No name"
+    override fun membersCount(members: Int) = if (members == 1) "1 person" else "$members people"
+    override fun rankingOf(games: Int) = if (games == 1) "Ranking · 1 game" else "Ranking · $games games"
+    override fun gamesAndAverage(games: Int, average: Int) = (if (games == 1) "1 game" else "$games games") + " · average $average"
+    override fun wins(count: Int) = if (count == 1) "win" else "wins"
+    override fun record(kind: String) = when (kind) {
+        "best" -> "Highest score"
+        "worst" -> "Lowest score"
+        "gap" -> "Widest gap"
+        "streak" -> "Most wins in a row"
+        "yahtzees" -> "Most Yahtzees"
+        else -> null
+    }
+    override fun against(name: String) = "Against $name"
+    override fun duel(games: Int, draws: Int) =
+        (if (games == 1) "1 game" else "$games games") + if (draws > 0) " · $draws tied" else ""
+    override fun invitedBy(names: List<String>) = if (names.size == 1) "${names[0]} is in the group." else "In the group: ${names.joinToString()}."
+    override fun removeFromGroupQuestion(name: String) = "Remove $name from the group? The old invite link stops working."
     override val gamesTitle = "Games"
     override val noGames = "Finished games will appear here."
     override val historyHint = "These games belong to this device. With an account you find them everywhere."

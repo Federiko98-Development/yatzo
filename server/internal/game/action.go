@@ -21,6 +21,8 @@ type Action struct {
 	Version int            `json:"version"`
 	Box     rules.Category `json:"box"` // the one to fix
 	Move    rules.Move     `json:"move"`
+	Held    []int          `json:"held"` // positions of the dice to keep
+	Dice    string         `json:"dice"` // their look
 }
 
 // Apply checks an action and changes the lobby. After an error the lobby may
@@ -51,7 +53,22 @@ func (l *Lobby) Apply(by string, a Action, online func(member string) bool) erro
 		return l.removePlayer(p.ID)
 	case "leave":
 		return l.leave(by)
+	case "dice.found":
+		return l.diceFound(by, a.Dice)
+	case "digital.propose":
+		return l.propose(by)
+	case "digital.accept":
+		return l.accept(by)
+	case "digital.refuse":
+		return l.refuse(by)
+	case "hold":
+		return l.hold(by, a)
+	case "roll":
+		return l.roll(by, a)
 	case "move":
+		if l.Digital {
+			return l.scoreRoll(by, a)
+		}
 		return l.move(by, a, online)
 	case "correct":
 		return l.correct(by, a)
@@ -88,13 +105,7 @@ func (l *Lobby) Apply(by string, a Action, online func(member string) bool) erro
 		if l.Phase != Waiting {
 			return ErrAlreadyStarted
 		}
-		if len(l.Players) < MinPlayers {
-			return ErrNeedPlayers
-		}
-		l.Phase = Playing
-		l.Turn = 1
-		l.Current = l.Players[0].ID
-		return nil
+		return l.start()
 	case "skip":
 		return l.skip(a.Turn)
 	case "reveal":
@@ -111,6 +122,17 @@ func (l *Lobby) Apply(by string, a Action, online func(member string) bool) erro
 		return nil
 	}
 	return ErrUnknownAction
+}
+
+func (l *Lobby) start() error {
+	if len(l.Players) < MinPlayers {
+		return ErrNeedPlayers
+	}
+	l.Phase = Playing
+	l.Turn = 1
+	l.Current = l.Players[0].ID
+	l.Proposal = nil
+	return nil
 }
 
 func (l *Lobby) move(by string, a Action, online func(string) bool) error {
@@ -161,7 +183,7 @@ func (l *Lobby) correct(by string, a Action) error {
 // fix corrects any box of an own player. The others see it like a new move,
 // so they can contest it.
 func (l *Lobby) fix(by string, a Action) error {
-	if l.Phase != Playing && l.Phase != Finished {
+	if l.Digital || l.Phase != Playing && l.Phase != Finished {
 		return ErrStale
 	}
 	if l.Contest != nil {
@@ -237,7 +259,7 @@ func (l *Lobby) closeContest(after *rules.Move) {
 }
 
 func (l *Lobby) canCorrect(by string) bool {
-	return l.Last != nil && (l.Phase == Playing || l.Phase == Finished) &&
+	return l.Last != nil && !l.Digital && (l.Phase == Playing || l.Phase == Finished) &&
 		(by == l.Last.By || by == l.player(l.Last.Player).Owner)
 }
 
@@ -248,7 +270,7 @@ func (l *Lobby) canContest(by string) bool {
 	if left := l.contestsLeft(by); left != nil && *left == 0 {
 		return false
 	}
-	return l.Last != nil && l.Contest == nil && !l.canCorrect(by) && !slices.Contains(l.Last.ContestedBy, by)
+	return l.Last != nil && !l.Digital && l.Contest == nil && !l.canCorrect(by) && !slices.Contains(l.Last.ContestedBy, by)
 }
 
 // contestsLeft is nil without a limit. A device has the contests of all its
@@ -306,6 +328,7 @@ func (l *Lobby) removePlayer(id string) error {
 	switch l.Phase {
 	case Waiting:
 		l.Players = slices.Delete(l.Players, i, i+1)
+		l.Proposal = nil
 		return nil
 	case Revealed:
 		return ErrNotAllowed

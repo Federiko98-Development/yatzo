@@ -157,6 +157,9 @@ func (s *Service) isAdmin(ctx context.Context, id string) bool {
 	return s.admin(user)
 }
 
+// IsAdmin tells who wears a crown.
+func (s *Service) IsAdmin(u User) bool { return s.admin(u) }
+
 // admin trusts the address of an account: a code sent there created it.
 func (s *Service) admin(u User) bool { return slices.Contains(s.admins, u.Email) }
 

@@ -35,6 +35,9 @@ type Hub struct {
 		QuitAt(ctx context.Context, user string) (time.Time, error) // zero for never
 	}
 
+	// InGroup tells who may open a lobby for a group. Nil: there are no groups.
+	InGroup func(ctx context.Context, user, group string) (bool, error)
+
 	mu    sync.Mutex
 	rooms map[string]*room
 }
@@ -61,9 +64,22 @@ func (h *Hub) CleanUp(ctx context.Context) {
 	}
 }
 
-func (h *Hub) create(ctx context.Context, member, user, name string, avatar int, o rules.Options) (string, error) {
+func (h *Hub) create(ctx context.Context, member, user, name string, avatar int, o rules.Options, group string) (string, error) {
+	if group != "" {
+		ok, err := user != "" && h.InGroup != nil, error(nil)
+		if ok {
+			ok, err = h.InGroup(ctx, user, group)
+		}
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return "", game.ErrNotAllowed
+		}
+	}
 	for {
 		l := game.New(newCode(), member, o, time.Now())
+		l.Group = group
 		if err := l.Join(member, name, avatar, false); err != nil {
 			return "", err
 		}

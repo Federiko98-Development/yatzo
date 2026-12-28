@@ -11,7 +11,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/time/rate"
-	"rsc.io/qr"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/game"
 	"github.com/Federiko98-Development/yatzo/server/internal/httputil"
@@ -33,13 +32,14 @@ func (h *Hub) Register(r gin.IRouter, publicURL string, userOf func(*http.Reques
 			Name    string         `json:"name"`
 			Avatar  int            `json:"avatar"`
 			Options *rules.Options `json:"options"`
+			Group   string         `json:"group"`
 		}
 		member, ok := Device(c)
 		if !ok || c.ShouldBindJSON(&body) != nil || body.Options == nil {
 			httputil.Refuse(c, http.StatusBadRequest, "bad_request")
 			return
 		}
-		code, err := h.create(c.Request.Context(), member, userOf(c.Request), body.Name, body.Avatar, *body.Options)
+		code, err := h.create(c.Request.Context(), member, userOf(c.Request), body.Name, body.Avatar, *body.Options, body.Group)
 		if err != nil {
 			fail(c, err)
 			return
@@ -114,25 +114,12 @@ func (h *Hub) Register(r gin.IRouter, publicURL string, userOf func(*http.Reques
 		}
 		c.JSON(http.StatusOK, gin.H{"code": code})
 	}))
-	// Rows of dark (1) and light (0) squares: the app draws them.
 	byCode.GET("/qr", with(func(c *gin.Context, r *room, _ string) {
 		link := publicURL + "/j/" + r.code
-		code, err := qr.Encode(link, qr.M)
+		rows, err := httputil.QR(link)
 		if err != nil {
 			fail(c, err)
 			return
-		}
-		rows := make([]string, code.Size)
-		for y := range rows {
-			var row strings.Builder
-			for x := range code.Size {
-				if code.Black(x, y) {
-					row.WriteByte('1')
-				} else {
-					row.WriteByte('0')
-				}
-			}
-			rows[y] = row.String()
 		}
 		c.JSON(http.StatusOK, gin.H{"link": link, "rows": rows})
 	}))

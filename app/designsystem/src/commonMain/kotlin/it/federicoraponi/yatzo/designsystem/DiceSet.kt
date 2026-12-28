@@ -45,7 +45,11 @@ fun SetDie(set: DiceSet, index: Int, face: Int, size: Dp, modifier: Modifier = M
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
     when (set) {
-        DiceSet.Classic -> PlainDie(face, size, colors.surfaceBright, colors.onSurface, modifier)
+        // The edge shows it on bright surfaces too.
+        DiceSet.Classic -> PlainDie(
+            face, size, colors.surfaceBright, colors.onSurface,
+            modifier.border(size * 0.028f, colors.outlineVariant, RoundedCornerShape(size * CORNER)),
+        )
         DiceSet.Rainbow ->
             if (dark) PlainDie(face, size, pastel[index], Color(0xFF1C1B1F), modifier)
             else PlainDie(face, size, deep[index], Color.White, modifier)

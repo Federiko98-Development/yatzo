@@ -2,6 +2,7 @@ package rules
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"slices"
 	"testing"
@@ -69,11 +70,18 @@ func TestSharedCases(t *testing.T) {
 			Options *jsonOptions
 			Moves   []jsonMove
 		}
+		Dice []struct {
+			Name    string
+			Options *jsonOptions
+			Sheet   []jsonMove
+			Dice    []int
+			Expect  map[Category]int // the boxes left out are not allowed
+		}
 	}
 	if err := json.Unmarshal(data, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases.Allowed) == 0 || len(cases.Games) == 0 || len(cases.Rejected) == 0 {
+	if len(cases.Allowed) == 0 || len(cases.Games) == 0 || len(cases.Rejected) == 0 || len(cases.Dice) == 0 {
 		t.Fatal("missing cases")
 	}
 	for _, c := range cases.Allowed {
@@ -98,6 +106,20 @@ func TestSharedCases(t *testing.T) {
 			last := len(c.Moves) - 1
 			if _, err := play(t, o, c.Moves[:last]).Play(o, Move(c.Moves[last])); err == nil {
 				t.Error("the move must be refused")
+			}
+		})
+	}
+	for _, c := range cases.Dice {
+		t.Run("dice/"+c.Name, func(t *testing.T) {
+			o := c.Options.get()
+			got := map[Category]int{}
+			for _, box := range slices.Concat(upper, lower) {
+				if m, ok := play(t, o, c.Sheet).MoveFor(o, box, c.Dice); ok {
+					got[box] = m.Value
+				}
+			}
+			if !maps.Equal(got, c.Expect) {
+				t.Errorf("got %v, want %v", got, c.Expect)
 			}
 		})
 	}

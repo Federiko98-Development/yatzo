@@ -43,7 +43,12 @@ func (s *Store) SaveUser(ctx context.Context, u account.User) error {
 }
 
 // DeleteUser also deletes, by cascade, everything that belongs to the user.
-func (s *Store) DeleteUser(ctx context.Context, id string) error { return s.q.DeleteUser(ctx, id) }
+func (s *Store) DeleteUser(ctx context.Context, id string) error {
+	if err := s.q.DeleteUser(ctx, id); err != nil {
+		return err
+	}
+	return s.q.DeleteEmptyGroups(ctx)
+}
 
 func (s *Store) CreateSession(ctx context.Context, hash, user string, expires time.Time) error {
 	return s.q.CreateSession(ctx, db.CreateSessionParams{TokenHash: hash, UserID: user, ExpiresAt: expires})

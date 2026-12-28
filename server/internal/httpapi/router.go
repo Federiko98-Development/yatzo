@@ -11,13 +11,14 @@ import (
 
 	"github.com/Federiko98-Development/yatzo/server/internal/account"
 	"github.com/Federiko98-Development/yatzo/server/internal/config"
+	"github.com/Federiko98-Development/yatzo/server/internal/group"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
 )
 
 // Pinger reports whether the database answers. Nil means no database.
 type Pinger interface{ Ping(context.Context) error }
 
-func New(cfg config.Config, db Pinger, lobbies *lobby.Hub, accounts *account.Service) (http.Handler, error) {
+func New(cfg config.Config, db Pinger, lobbies *lobby.Hub, accounts *account.Service, groups *group.Service) (http.Handler, error) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	// The client address comes from X-Forwarded-For only behind our own proxy.
@@ -43,6 +44,7 @@ func New(cfg config.Config, db Pinger, lobbies *lobby.Hub, accounts *account.Ser
 
 	lobbies.Register(r, cfg.PublicURL, accounts.UserID)
 	accounts.Register(r)
+	groups.Register(r)
 
 	app := webApp(cfg.WebDir)
 	r.GET("/admin", adminPage(accounts, lobbies, cfg.Version, app))

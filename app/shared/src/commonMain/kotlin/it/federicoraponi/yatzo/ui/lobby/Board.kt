@@ -139,6 +139,9 @@ private fun BoardTurn(view: LobbyView) {
             Text(strings.turnOf(player.name), style = MaterialTheme.typography.displayLargeEmphasized)
         }
     }
+    val table = view.table ?: return
+    DiceRow(rememberLiveDice(view, table), table, 112.dp, Alignment.CenterStart)
+    if (table.number > 0) Text(strings.rollNumber(table.number), style = MaterialTheme.typography.headlineSmall)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

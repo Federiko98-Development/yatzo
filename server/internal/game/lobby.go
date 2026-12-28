@@ -55,6 +55,8 @@ const (
 type Member struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// The look of the dice of the app, empty until they are found on this device.
+	Dice string `json:"dice,omitempty"`
 }
 
 type Player struct {
@@ -67,6 +69,9 @@ type Player struct {
 	Streak  int         `json:"streak,omitempty"` // games won in a row by the account, guests have none
 	Removed bool        `json:"removed,omitempty"`
 	Sheet   rules.Sheet `json:"sheet"`
+	// Dice of the open turn in a digital game. They stay with the player when
+	// the turn is skipped, or skipping would be a way to roll again.
+	Roll *Roll `json:"roll,omitempty"`
 }
 
 // LastMove can be corrected or contested until the next one is made.
@@ -108,9 +113,13 @@ type Lobby struct {
 	Last     *LastMove       `json:"last,omitempty"`
 	Contest  *Contest        `json:"contest,omitempty"`
 	Contests []ContestRecord `json:"contests,omitempty"`
+	// The server rolls the dice of a digital game: nothing to contest or correct.
+	Digital  bool      `json:"digital,omitempty"`
+	Proposal *Proposal `json:"proposal,omitempty"`
 	// Contests opened by each member. It outlives the member: leaving does not reset it.
 	ContestsBy map[string]int `json:"contestsBy,omitempty"`
-	Next       string         `json:"next,omitempty"` // code of the rematch
+	Next       string         `json:"next,omitempty"`  // code of the rematch
+	Group      string         `json:"group,omitempty"` // whose members can see it and enter
 	CreatedAt  time.Time      `json:"createdAt"`
 	Ended      time.Time      `json:"ended,omitzero"` // when the ranking was revealed
 }
@@ -153,6 +162,7 @@ func (l *Lobby) addPlayer(owner, name string, avatar int) error {
 		return ErrFull
 	}
 	l.NextID++
+	l.Proposal = nil // the others agreed to play without the new one
 	l.Players = append(l.Players, Player{
 		ID: "p" + itoa(l.NextID), Owner: owner, Name: l.freeName(name), Avatar: l.freeAvatar(avatar),
 	})
@@ -247,11 +257,14 @@ func (l *Lobby) freeAvatar(wanted int) int {
 }
 
 // CleanName tidies a name, or refuses it.
-func CleanName(name string) (string, error) {
+func CleanName(name string) (string, error) { return Tidy(name, maxName) }
+
+// Tidy does the same for a name with another length.
+func Tidy(name string, longest int) (string, error) {
 	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool {
 		return unicode.IsSpace(r) || !unicode.IsPrint(r)
 	}), " ")
-	if n := len([]rune(name)); n == 0 || n > maxName {
+	if n := len([]rune(name)); n == 0 || n > longest {
 		return "", ErrName
 	}
 	return name, nil

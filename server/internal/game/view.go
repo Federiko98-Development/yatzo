@@ -25,6 +25,11 @@ type View struct {
 	StandInUsed *[]rules.Category `json:"standInUsed,omitempty"`
 	Contests    []ContestRecord   `json:"contests,omitempty"`
 	Next        string            `json:"next,omitempty"` // code of the rematch
+	Digital     bool              `json:"digital,omitempty"`
+	// Everyone has found the dice: only who has them too can know.
+	DigitalReady bool          `json:"digitalReady,omitempty"`
+	Proposal     *ProposalView `json:"proposal,omitempty"`
+	Table        *TableView    `json:"table,omitempty"`
 }
 
 type PlayerView struct {
@@ -83,7 +88,7 @@ func (l *Lobby) View(to string, online func(member string) bool) View {
 	}
 	if current := l.player(l.Current); current != nil {
 		v.Round = len(current.Sheet) + 1
-		if v.Host && current.Owner != to && !online(current.Owner) {
+		if v.Host && !l.Digital && current.Owner != to && !online(current.Owner) {
 			used := current.Sheet.Used()
 			v.StandInUsed = &used
 		}
@@ -105,6 +110,7 @@ func (l *Lobby) View(to string, online func(member string) bool) View {
 	if l.Phase == Revealed {
 		v.Contests, v.Next = l.Contests, l.Next
 	}
+	l.viewDigital(&v, to)
 	return v
 }
 

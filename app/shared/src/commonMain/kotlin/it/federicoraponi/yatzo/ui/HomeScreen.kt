@@ -63,12 +63,14 @@ fun HomeScreen(
     admin: Boolean,
     streak: Int,
     lobbyCode: String?,
+    gathering: Boolean,
     onGame: () -> Unit,
     onLobby: () -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     onProfile: () -> Unit,
     onHistory: () -> Unit,
+    onGroups: () -> Unit,
     onGuide: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -135,6 +137,9 @@ fun HomeScreen(
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
                     val small = Modifier.weight(1f).fillMaxHeight()
                     SmallTile(strings.history, YatzoIcons.Chart, plain, small, onHistory)
+                    // Someone of a group is waiting for the others.
+                    val groups = if (gathering) ButtonDefaults.buttonColors(colors.tertiaryContainer, colors.onTertiaryContainer) else plain
+                    SmallTile(if (gathering) strings.gatheringTile else strings.groups, YatzoIcons.Group, groups, small, onGroups)
                     SmallTile(strings.shortGuide, YatzoIcons.Help, plain, small, onGuide)
                     if (settings.value.hasDice) SmallTile(strings.dice, YatzoIcons.Die, plain, small) { freeDice = true }
                 }
