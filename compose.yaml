@@ -1,8 +1,8 @@
-# Production stack for Portainer. The pipeline replaces ghcr.io/federiko98-development/yatzo:ed438e7d2747af944155c0b397160f0704883e3f and
+# Production stack for Portainer. The pipeline replaces ghcr.io/federiko98-development/yatzo:3f21364cbfa18e7a5904d0080e0f3397ed9d9c8f and
 # publishes this file on the "deploy" branch, which Portainer follows.
 services:
   app:
-    image: ghcr.io/federiko98-development/yatzo:ed438e7d2747af944155c0b397160f0704883e3f
+    image: ghcr.io/federiko98-development/yatzo:3f21364cbfa18e7a5904d0080e0f3397ed9d9c8f
     restart: unless-stopped
     ports:
       - "${YATZO_PORT:-8020}:8080"
