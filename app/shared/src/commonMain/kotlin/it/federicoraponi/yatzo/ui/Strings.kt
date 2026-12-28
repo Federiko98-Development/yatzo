@@ -2,7 +2,9 @@ package it.federicoraponi.yatzo.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import it.federicoraponi.yatzo.designsystem.DiceSet
+import it.federicoraponi.yatzo.designsystem.GOLDEN_AVATAR
 import it.federicoraponi.yatzo.designsystem.Palette
+import it.federicoraponi.yatzo.designsystem.Treasure
 import it.federicoraponi.yatzo.lobby.Award
 import it.federicoraponi.yatzo.lobby.AwardKind
 import it.federicoraponi.yatzo.rules.Category
@@ -139,6 +141,11 @@ interface Strings {
     val goldWon: String
     fun name(dice: DiceSet): String
     fun diceWon(dice: DiceSet): String
+    fun name(treasure: Treasure): String
+    fun treasureWon(treasure: Treasure): String
+    val crystalAvatarWon: String
+    val useAll: String
+    val useIt: String
     val useNow: String
     val useGoldAll: String
     val useGoldDice: String
@@ -166,6 +173,11 @@ interface Strings {
     val yourName: String
     val avatarTitle: String
     fun avatar(number: Int): String
+    fun avatar(treasure: Treasure): String
+    fun avatarName(avatar: Int) = when {
+        avatar == GOLDEN_AVATAR -> goldenDie
+        else -> Treasure.ofAvatar(avatar)?.let(::avatar) ?: avatar(avatar + 1)
+    }
     val rules: String
     val create: String
     val lobbyCode: String
@@ -449,6 +461,7 @@ object ItalianStrings : Strings {
         Palette.Graphite -> "Grafite"
         Palette.Wallpaper -> "Sfondo"
         Palette.Gold -> "Oro"
+        Palette.Carbon -> name(Treasure.Carbon)
     }
 
     override val vibration = "Vibrazione"
@@ -515,6 +528,9 @@ object ItalianStrings : Strings {
         64 to "Tanta costanza, per questo",
         78 to "Ormai è un problema tuo",
         90 to "Altri dieci e mi arrendo",
+        500 to "Hai sentito un crac?",
+        750 to "Smettila, si vede dentro",
+        950 to "Non reggo più",
     )
     override val goldenDie = "Dado d'oro"
     override val goldenFound = "Hai vinto. È oro, anche nelle lobby"
@@ -525,8 +541,26 @@ object ItalianStrings : Strings {
         DiceSet.TwoTone -> "Bicolore"
         DiceSet.Night -> "Notte"
         DiceSet.Gold -> "Oro"
+        DiceSet.Electric -> "Elettrici"
+        else -> name(dice.treasure!!)
     }
     override fun diceWon(dice: DiceSet) = "Hai sbloccato i dadi ${name(dice)}"
+    override fun name(treasure: Treasure) = when (treasure) {
+        Treasure.Carbon -> "Carbonio"
+        Treasure.Crystal -> "Cristallo"
+        Treasure.Electric -> "Elettrico"
+        Treasure.Lava -> "Lava"
+        Treasure.Galaxy -> "Galassia"
+    }
+    override fun treasureWon(treasure: Treasure) = when (treasure) {
+        Treasure.Carbon -> "Hai sbloccato il tema, i dadi e il simbolo Carbonio"
+        Treasure.Crystal -> "Hai sbloccato i dadi Cristallo"
+        Treasure.Electric -> "Hai sbloccato i dadi Elettrici e il loro simbolo"
+        else -> "Hai sbloccato i dadi e il simbolo ${name(treasure)}"
+    }
+    override val crystalAvatarWon = "Si è rotto. Dentro c'era il simbolo di Cristallo"
+    override val useAll = "Usa tutto"
+    override val useIt = "Usalo subito"
     override val useNow = "Usali subito"
     override val useGoldAll = "Usa tema e dadi"
     override val useGoldDice = "Solo i dadi"
@@ -554,6 +588,7 @@ object ItalianStrings : Strings {
     override val yourName = "Il tuo nome"
     override val avatarTitle = "Simbolo"
     override fun avatar(number: Int) = "Simbolo $number"
+    override fun avatar(treasure: Treasure) = "Simbolo ${name(treasure)}"
     override val rules = "Regole"
     override val create = "Crea"
     override val lobbyCode = "Codice della lobby"
@@ -890,6 +925,7 @@ object EnglishStrings : Strings {
         Palette.Graphite -> "Graphite"
         Palette.Wallpaper -> "Wallpaper"
         Palette.Gold -> "Gold"
+        Palette.Carbon -> name(Treasure.Carbon)
     }
 
     override val vibration = "Vibration"
@@ -956,6 +992,9 @@ object EnglishStrings : Strings {
         64 to "All that dedication, for this",
         78 to "This is your problem now",
         90 to "Ten more and I give up",
+        500 to "Did you hear a crack?",
+        750 to "Stop it, you can see inside",
+        950 to "I can't take any more",
     )
     override val goldenDie = "Golden die"
     override val goldenFound = "You win. It's gold, in lobbies too"
@@ -966,8 +1005,24 @@ object EnglishStrings : Strings {
         DiceSet.TwoTone -> "Two-tone"
         DiceSet.Night -> "Night"
         DiceSet.Gold -> "Gold"
+        else -> name(dice.treasure!!)
     }
     override fun diceWon(dice: DiceSet) = "You have unlocked the ${name(dice)} dice"
+    override fun name(treasure: Treasure) = when (treasure) {
+        Treasure.Carbon -> "Carbon"
+        Treasure.Crystal -> "Crystal"
+        Treasure.Electric -> "Electric"
+        Treasure.Lava -> "Lava"
+        Treasure.Galaxy -> "Galaxy"
+    }
+    override fun treasureWon(treasure: Treasure) = when (treasure) {
+        Treasure.Carbon -> "You have unlocked the Carbon theme, dice and symbol"
+        Treasure.Crystal -> "You have unlocked the Crystal dice"
+        else -> "You have unlocked the ${name(treasure)} dice and symbol"
+    }
+    override val crystalAvatarWon = "It broke. The Crystal symbol was inside"
+    override val useAll = "Use everything"
+    override val useIt = "Use it now"
     override val useNow = "Use them now"
     override val useGoldAll = "Use theme and dice"
     override val useGoldDice = "Only the dice"
@@ -995,6 +1050,7 @@ object EnglishStrings : Strings {
     override val yourName = "Your name"
     override val avatarTitle = "Symbol"
     override fun avatar(number: Int) = "Symbol $number"
+    override fun avatar(treasure: Treasure) = "${name(treasure)} symbol"
     override val rules = "Rules"
     override val create = "Create"
     override val lobbyCode = "Lobby code"

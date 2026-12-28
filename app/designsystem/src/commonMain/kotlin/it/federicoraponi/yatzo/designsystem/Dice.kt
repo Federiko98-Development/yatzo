@@ -161,8 +161,8 @@ fun TurningShape(size: Dp, color: Color, modifier: Modifier = Modifier, content:
     }
 }
 
-/** The logo die plated with gold, with engraved pips. */
+/** The logo die plated with gold, with engraved pips. Too many taps leave [cracks], from 0 to 1. */
 @Composable
-fun GoldenDie(size: Dp, rolls: Int, modifier: Modifier = Modifier) {
-    GoldPlate(size, modifier) { RollingPips(size * 0.42f, rolls, engraved = true) }
+fun GoldenDie(size: Dp, rolls: Int, modifier: Modifier = Modifier, cracks: Float = 0f) {
+    GoldPlate(size, modifier, cracks) { RollingPips(size * 0.42f, rolls, engraved = true) }
 }

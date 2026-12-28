@@ -57,6 +57,8 @@ type Member struct {
 	Name string `json:"name"`
 	// The look of the dice of the app, empty until they are found on this device.
 	Dice string `json:"dice,omitempty"`
+	// What the account of this device has won, never sent to the others.
+	Prizes int `json:"prizes,omitempty"`
 }
 
 type Player struct {
@@ -72,6 +74,9 @@ type Player struct {
 	// Dice of the open turn in a digital game. They stay with the player when
 	// the turn is skipped, or skipping would be a way to roll again.
 	Roll *Roll `json:"roll,omitempty"`
+	// Five equal dice rolled in a digital game, wherever they were scored.
+	Yahtzees int  `json:"yahtzees,omitempty"`
+	Quit     bool `json:"quit,omitempty"` // left while the others were still playing
 }
 
 // LastMove can be corrected or contested until the next one is made.
@@ -245,6 +250,10 @@ func (l *Lobby) freeAvatar(wanted int) int {
 		return !slices.ContainsFunc(l.Players, func(p Player) bool { return p.Avatar == avatar })
 	}
 	if wanted == GoldenAvatar && free(wanted) {
+		return wanted
+	}
+	// Who has won the same prize wears it too: the letter tells them apart.
+	if wanted > GoldenAvatar && wanted <= GoldenAvatar+len(avatarPrizes) {
 		return wanted
 	}
 	wanted = ((wanted % Avatars) + Avatars) % Avatars

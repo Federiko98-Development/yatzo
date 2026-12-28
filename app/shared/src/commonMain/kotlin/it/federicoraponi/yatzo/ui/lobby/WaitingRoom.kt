@@ -155,7 +155,7 @@ internal fun WaitingRoom(
         var name by remember { mutableStateOf("") }
         var avatar by remember { mutableIntStateOf(view.players.size) }
         FullSheet({ adding = false }) {
-            ProfileFields(strings.playerName, name, avatar, settings.value.golden, { name = it }, { avatar = it })
+            ProfileFields(strings.playerName, name, avatar, settings.value.wonAvatars, { name = it }, { avatar = it })
             BigButton(strings.add, YatzoIcons.AddPerson, enabled = name.isNotBlank()) {
                 if (send(LobbyAction("player.add", name = name, avatar = avatar))) adding = false
             }

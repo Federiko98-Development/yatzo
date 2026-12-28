@@ -90,8 +90,9 @@ func (h *Hub) Register(r gin.IRouter, publicURL string, userOf func(*http.Reques
 		}
 		user := userOf(c.Request)
 		admin := h.admin(c.Request.Context(), user)
+		avatar := h.wearable(c.Request.Context(), user, body.Avatar)
 		if err := r.change(func(l *game.Lobby) error {
-			err := l.Join(member, body.Name, body.Avatar, body.Spectator)
+			err := l.Join(member, body.Name, avatar, body.Spectator)
 			if err == nil && user != "" {
 				l.Claim(user, member, admin)
 			}

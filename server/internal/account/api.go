@@ -174,6 +174,16 @@ func (s *Service) replyMe(c *gin.Context, user User) {
 		fail(c, err)
 		return
 	}
+	// Once won, a prize stays: later games cannot take it away.
+	prizes, err := s.lobbies.Prizes(c.Request.Context(), user.ID)
+	if err == nil && user.DiceSets|prizes != user.DiceSets {
+		user.DiceSets |= prizes
+		err = s.store.SaveUser(c.Request.Context(), user)
+	}
+	if err != nil {
+		fail(c, err)
+		return
+	}
 	list := make([]gin.H, len(passkeys))
 	for i, p := range passkeys {
 		list[i] = gin.H{"id": p.ID, "createdAt": p.CreatedAt.UnixMilli()}
@@ -202,8 +212,6 @@ func (s *Service) me(c *gin.Context, user User) {
 	s.replyMe(c, user)
 }
 
-const allDiceSets = 1 | 2 | 4
-
 func (s *Service) updateMe(c *gin.Context, user User) {
 	var body struct {
 		Name     *string `json:"name"`
@@ -228,10 +236,10 @@ func (s *Service) updateMe(c *gin.Context, user User) {
 	}
 	user.Golden = user.Golden || body.Golden
 	user.Premium = user.Premium || body.Premium
-	user.DiceSets |= body.DiceSets & allDiceSets
+	user.DiceSets |= body.DiceSets & game.FoundInApp
 	user.Dice = user.Dice || body.Dice || user.Golden
 	if body.Avatar != nil {
-		if *body.Avatar < 0 || *body.Avatar > game.GoldenAvatar || (*body.Avatar == game.GoldenAvatar && !user.Golden) {
+		if !game.MayWear(*body.Avatar, user.DiceSets) || (*body.Avatar == game.GoldenAvatar && !user.Golden) {
 			httputil.Refuse(c, http.StatusBadRequest, "bad_request")
 			return
 		}

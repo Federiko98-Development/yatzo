@@ -18,11 +18,17 @@ internal expect fun systemColorScheme(dark: Boolean): ColorScheme?
 /** True when the device can take the app colors from the wallpaper. */
 expect val supportsDynamicColor: Boolean
 
-/** The colors to choose from. [Wallpaper] only where [supportsDynamicColor], [Gold] only for who has won it. */
-enum class Palette { Mint, Ocean, Sunset, Plum, Cherry, Graphite, Wallpaper, Gold }
+/** The colors to choose from. [Wallpaper] only where [supportsDynamicColor], [Gold] and [Carbon] only for who has won them. */
+enum class Palette { Mint, Ocean, Sunset, Plum, Cherry, Graphite, Wallpaper, Gold, Carbon }
 
-/** True with [Palette.Gold], where the important cards are made of metal. */
-val LocalGoldTheme = staticCompositionLocalOf { false }
+/** What the important cards are made of, with the palettes that are prizes. */
+val LocalPlate = staticCompositionLocalOf<Plate?> { null }
+
+private val Palette.plate get() = when (this) {
+    Palette.Gold -> Plate.Gold
+    Palette.Carbon -> Plate.Carbon
+    else -> null
+}
 
 @Composable
 fun paletteColors(palette: Palette, dark: Boolean): ColorScheme {
@@ -36,6 +42,7 @@ fun paletteColors(palette: Palette, dark: Boolean): ColorScheme {
         Palette.Graphite -> GraphiteTones.scheme(dark)
         Palette.Wallpaper -> systemColorScheme(dark) ?: own
         Palette.Gold -> GoldTones.scheme(dark)
+        Palette.Carbon -> CarbonTones.scheme(dark)
     }
 }
 
@@ -46,7 +53,7 @@ fun YatzoTheme(dark: Boolean, palette: Palette, content: @Composable () -> Unit)
         colorScheme = paletteColors(palette, dark),
         motionScheme = MotionScheme.expressive(),
         typography = yatzoTypography(),
-    ) { CompositionLocalProvider(LocalGoldTheme provides (palette == Palette.Gold), content = content) }
+    ) { CompositionLocalProvider(LocalPlate provides palette.plate, content = content) }
 }
 
 /**

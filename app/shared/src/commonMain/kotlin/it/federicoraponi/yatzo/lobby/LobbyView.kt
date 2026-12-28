@@ -103,7 +103,16 @@ data class Proposal(val by: String, val mine: Boolean, val accepted: Boolean, va
 
 /** [number] is 0 before the first roll. [held] are positions in [dice]. */
 @Serializable
-data class Table(val number: Int, val dice: List<Int>, val held: List<Int>, val look: DiceSet = DiceSet.Classic)
+data class Table(
+    val number: Int,
+    val dice: List<Int>,
+    val held: List<Int>,
+    private val look: DiceSet = DiceSet.Classic,
+    /** The name of the real look: when this version does not know it, [look] is one that it does. */
+    private val skin: String = "",
+) {
+    val set get() = DiceSet.entries.find { it.name == skin } ?: look
+}
 
 @Serializable
 data class Contest(val by: String, val canAnswer: Boolean)

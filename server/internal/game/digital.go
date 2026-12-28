@@ -11,8 +11,11 @@ const (
 	rolls = 3
 )
 
-// looks of the dice, as the app calls them.
+// looks of the dice, as the app calls them. Older apps know only these.
 var looks = []string{"Classic", "Rainbow", "TwoTone", "Night", "Gold"}
+
+// wonLooks need a prize, which only the server gives.
+var wonLooks = map[string]int{"Carbon": Carbon, "Crystal": Crystal, "Electric": Electric, "Lava": Lava, "Galaxy": Galaxy}
 
 // Roll is the state of the dice during a turn.
 type Roll struct {
@@ -46,10 +49,13 @@ func (l *Lobby) digitalReady() bool {
 }
 
 func (l *Lobby) diceFound(by, look string) error {
-	if !slices.Contains(looks, look) {
+	m := l.member(by)
+	if prize, won := wonLooks[look]; won && m.Prizes&prize == 0 {
+		look = looks[0] // the dice have been found anyway
+	} else if !won && !slices.Contains(looks, look) {
 		return ErrNotAllowed
 	}
-	l.member(by).Dice = look
+	m.Dice = look
 	return nil
 }
 
@@ -184,6 +190,9 @@ func (l *Lobby) scoreRoll(by string, a Action) error {
 	if err != nil {
 		return ErrScore
 	}
+	if !slices.ContainsFunc(p.Roll.Dice, func(d int) bool { return d != p.Roll.Dice[0] }) {
+		p.Yahtzees++
+	}
 	p.Sheet, p.Roll = sheet, nil
 	l.announce(by, p.ID, sheet[len(sheet)-1], nil)
 	l.advance(l.index(p.ID))
@@ -195,7 +204,8 @@ type TableView struct {
 	Number int    `json:"number"` // 0 before the first roll
 	Dice   []int  `json:"dice"`
 	Held   []int  `json:"held"`
-	Look   string `json:"look"`
+	Look   string `json:"look"` // one that every app knows
+	Skin   string `json:"skin"` // the real one
 }
 
 type ProposalView struct {
@@ -221,9 +231,12 @@ func (l *Lobby) viewDigital(v *View, to string) {
 		}
 	}
 	if p := l.player(l.Current); l.Digital && l.Phase == Playing && p != nil {
-		v.Table = &TableView{Dice: []int{}, Held: []int{}, Look: looks[0]}
+		v.Table = &TableView{Dice: []int{}, Held: []int{}, Look: looks[0], Skin: looks[0]}
 		if owner := l.member(p.Owner); owner != nil && owner.Dice != "" {
-			v.Table.Look = owner.Dice
+			v.Table.Skin = owner.Dice
+			if slices.Contains(looks, owner.Dice) {
+				v.Table.Look = owner.Dice
+			}
 		}
 		if p.Roll != nil {
 			v.Table.Number, v.Table.Dice, v.Table.Held = p.Roll.Number, p.Roll.Dice, p.Roll.Held

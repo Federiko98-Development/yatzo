@@ -310,7 +310,7 @@ internal fun LobbyGame(
         if (table == null) {
             DiceHelp(sheet, dice.result, onDismiss = { asking = false }) { play(sheet, it) }
         } else if (table.number > 0) {
-            DiceHelp(sheet, table.dice, table.look, { asking = false }) { play(sheet, it) }
+            DiceHelp(sheet, table.dice, table.set, { asking = false }) { play(sheet, it) }
         }
     }
     if (reading) GuideSheet(view.options) { reading = false }
@@ -394,7 +394,7 @@ private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Un
             ) {
                 // The badge stays inside: the rounded tile would cut what sticks out.
                 Box(Modifier.width(72.dp), Alignment.BottomCenter) {
-                    Avatar(player.avatar, player.name, Modifier.padding(top = 6.dp, bottom = 2.dp), dimmed = !player.online, crown = player.crown, streak = player.streak)
+                    Avatar(player.avatar, player.name, Modifier.padding(top = 6.dp, bottom = 2.dp), dimmed = !player.online, crown = player.crown, streak = player.streak, lively = active)
                     if (last != null) MoveBadge(last.move, Modifier.align(Alignment.TopEnd))
                 }
                 Text(player.name, maxLines = 1, style = MaterialTheme.typography.labelMedium)
@@ -645,7 +645,7 @@ private fun PassThePhone(view: LobbyView, onOpen: (String) -> Unit) {
     if (current != null) {
         StatusCard(colors.primaryContainer, colors.onPrimaryContainer) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(current.avatar, current.name, size = 64.dp, crown = current.crown, streak = current.streak)
+                Avatar(current.avatar, current.name, size = 64.dp, crown = current.crown, streak = current.streak, lively = true)
                 Text(strings.passTo(current.name), style = MaterialTheme.typography.headlineSmallEmphasized)
             }
             BigButton(strings.iAm(current.name)) { onOpen(current.id) }

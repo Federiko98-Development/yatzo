@@ -69,3 +69,15 @@ internal val GoldTones = Tones(
     ),
     variant = longArrayOf(0xFF4D4639, 0xFF7F7667, 0xFF998F80, 0xFFD0C5B4, 0xFFEDE1CF),
 )
+
+/** Not generated: carbon has no color, so the cards are grey and only the buttons are red. */
+internal val CarbonTones = Tones(
+    primary = longArrayOf(0xFF2A0500, 0xFF3A3D42, 0xFFC0230E, 0xFFFF6A4F, 0xFFE3E5E9),
+    secondary = longArrayOf(0xFF2C2F33, 0xFF41454A, 0xFF595D63, 0xFFC2C6CC, 0xFFDEE1E6),
+    tertiary = longArrayOf(0xFF5F1206, 0xFF7A2414, 0xFF9A3B28, 0xFFFFB4A5, 0xFFFFDAD3),
+    neutral = longArrayOf(
+        0xFF070708, 0xFF0C0D0E, 0xFF141517, 0xFF191A1C, 0xFF232427, 0xFF2D2E31, 0xFF2F3134, 0xFF37393C,
+        0xFFD6D8DB, 0xFFE0E2E5, 0xFFE6E8EB, 0xFFECEEF0, 0xFFEFF1F3, 0xFFF3F4F6, 0xFFF9FAFB,
+    ),
+    variant = longArrayOf(0xFF43474C, 0xFF74787E, 0xFF8E9298, 0xFFC4C8CE, 0xFFE0E3E8),
+)

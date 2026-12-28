@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/coder/websocket"
@@ -130,6 +131,9 @@ func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code, user string,
 		if err := h.refreshStreak(req.Context(), r, user); err != nil {
 			slog.Error("win streak", "error", err)
 		}
+		if err := r.setPrizes(member, h.prizes(req.Context(), user)); err != nil {
+			slog.Error("prizes in a lobby", "error", err)
+		}
 	}
 
 	ctx, cancel := context.WithCancel(req.Context())
@@ -187,6 +191,17 @@ func (r *room) read(ctx context.Context, c *conn) {
 			return
 		}
 	}
+}
+
+// setPrizes remembers what a member may wear, for its dice and for the friends
+// who play on the same device.
+func (r *room) setPrizes(member string, prizes int) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed || !slices.ContainsFunc(r.state.Members, func(m game.Member) bool { return m.ID == member && m.Prizes != prizes }) {
+		return nil
+	}
+	return r.changeLocked(func(l *game.Lobby) error { l.SetPrizes(member, prizes); return nil })
 }
 
 func (r *room) claimable(user, member string) bool {

@@ -126,6 +126,7 @@ func New(o Options, store Store, mail Mailer, lobbies *lobby.Hub) (*Service, err
 	lobbies.IsAdmin = s.isAdmin
 	if store != nil {
 		lobbies.Quits = quits{store}
+		lobbies.PrizesOf = s.prizesOf
 	}
 	return s, nil
 }
@@ -155,6 +156,17 @@ func (s *Service) isAdmin(ctx context.Context, id string) bool {
 		return false
 	}
 	return s.admin(user)
+}
+
+// prizesOf gives what an account may wear in a lobby: at worst nothing, the
+// game goes on anyway.
+func (s *Service) prizesOf(ctx context.Context, id string) int {
+	user, err := s.store.User(ctx, id)
+	if err != nil {
+		slog.Error("read prizes", "error", err)
+		return 0
+	}
+	return user.DiceSets
 }
 
 // IsAdmin tells who wears a crown.

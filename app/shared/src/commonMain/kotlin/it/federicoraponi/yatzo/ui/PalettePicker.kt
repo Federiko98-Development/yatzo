@@ -32,13 +32,9 @@ private const val COLUMNS = 3
 
 /** The themes, each one with its own colors. */
 @Composable
-internal fun PalettePicker(selected: Palette, premium: Boolean, onSelect: (Palette) -> Unit) {
+internal fun PalettePicker(selected: Palette, has: (Palette) -> Boolean, onSelect: (Palette) -> Unit) {
     val palettes = Palette.entries.filter {
-        when (it) {
-            Palette.Wallpaper -> supportsDynamicColor
-            Palette.Gold -> premium
-            else -> true
-        }
+        has(it) && (it != Palette.Wallpaper || supportsDynamicColor)
     }
     Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
         for (row in palettes.chunked(COLUMNS)) {

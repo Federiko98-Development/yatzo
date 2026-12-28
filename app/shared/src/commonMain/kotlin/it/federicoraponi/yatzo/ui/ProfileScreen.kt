@@ -56,7 +56,7 @@ fun ProfileScreen(account: Account, settings: SettingsStore, onBack: () -> Unit)
     val profile = account.profile
     Page(strings.profile, onBack) {
         ProfileFields(
-            strings.yourName, value.name, value.avatar, value.golden,
+            strings.yourName, value.name, value.avatar, value.wonAvatars,
             onName = { settings.update { copy(name = it) } },
             onAvatar = { settings.update { copy(avatar = it) } },
         )

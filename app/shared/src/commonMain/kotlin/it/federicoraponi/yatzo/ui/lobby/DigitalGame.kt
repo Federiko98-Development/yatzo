@@ -112,7 +112,7 @@ internal fun DiceRow(live: LiveDice, table: Table, max: Dp, alignment: Alignment
         // Before the first roll they only wait.
         Row(Modifier.alpha(if (table.number == 0) 0.45f else 1f), Arrangement.spacedBy(gap)) {
             live.faces.forEachIndexed { index, face ->
-                Die(table.look, index, face, index in live.held, onToggle != null, live.spins, size) { onToggle?.invoke(index) }
+                Die(table.set, index, face, index in live.held, onToggle != null, live.spins, size) { onToggle?.invoke(index) }
             }
         }
     }

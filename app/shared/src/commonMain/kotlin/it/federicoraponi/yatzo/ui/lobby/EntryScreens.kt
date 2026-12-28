@@ -32,7 +32,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.designsystem.Avatar
-import it.federicoraponi.yatzo.designsystem.GOLDEN_AVATAR
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.designsystem.YatzoTextField
 import it.federicoraponi.yatzo.designsystem.avatarCount
@@ -54,13 +53,13 @@ import kotlinx.coroutines.launch
 private const val CODE_LENGTH = 6
 private const val MAX_NAME = 20
 
-/** Name and avatar of a player. */
+/** Name and avatar of a player. [won] are the avatars that not everyone has. */
 @Composable
 internal fun ProfileFields(
     label: String,
     name: String,
     avatar: Int,
-    golden: Boolean,
+    won: List<Int>,
     onName: (String) -> Unit,
     onAvatar: (Int) -> Unit,
 ) {
@@ -74,7 +73,7 @@ internal fun ProfileFields(
     )
     SectionTitle(strings.avatarTitle)
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, maxItemsInEachRow = 5) {
-        for (index in (0..<avatarCount) + listOfNotNull(GOLDEN_AVATAR.takeIf { golden })) {
+        for (index in (0..<avatarCount) + won) {
             val selected = index == avatar
             Box(
                 Modifier
@@ -83,8 +82,8 @@ internal fun ProfileFields(
                     .selectable(selected, role = Role.RadioButton) { onAvatar(index) }
                     .border(3.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
                     .padding(8.dp)
-                    .semantics { contentDescription = if (index == GOLDEN_AVATAR) strings.goldenDie else strings.avatar(index + 1) },
-            ) { Avatar(index, name, size = 40.dp) }
+                    .semantics { contentDescription = strings.avatarName(index) },
+            ) { Avatar(index, name, size = 40.dp, lively = selected) }
         }
     }
 }
@@ -99,7 +98,7 @@ fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, group: String?, on
     var options by remember { mutableStateOf(settings.value.newLobbyRules) }
 
     Page(strings.createLobby, onBack) {
-        ProfileFields(strings.yourName, name, avatar, settings.value.golden, { name = it }, { avatar = it })
+        ProfileFields(strings.yourName, name, avatar, settings.value.wonAvatars, { name = it }, { avatar = it })
         SectionTitle(strings.rules)
         OptionSwitches(options, lobby = true) { options = it }
         Spacer(Modifier.height(16.dp))
@@ -189,7 +188,7 @@ fun JoinLobbyScreen(
             }
             Spacer(Modifier.height(16.dp))
         }
-        ProfileFields(strings.yourName, name, avatar, settings.value.golden, { name = it }, { avatar = it })
+        ProfileFields(strings.yourName, name, avatar, settings.value.wonAvatars, { name = it }, { avatar = it })
         Spacer(Modifier.height(16.dp))
         ErrorText(request.error)
         val ready = name.isNotBlank() && !request.running

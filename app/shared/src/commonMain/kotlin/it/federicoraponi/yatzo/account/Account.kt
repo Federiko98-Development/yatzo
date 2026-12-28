@@ -7,7 +7,9 @@ import io.ktor.http.HttpMethod
 import it.federicoraponi.yatzo.LocalStore
 import it.federicoraponi.yatzo.PasskeyClient
 import it.federicoraponi.yatzo.PasskeyException
+import it.federicoraponi.yatzo.designsystem.Treasure
 import it.federicoraponi.yatzo.game.DICE_TAPS
+import it.federicoraponi.yatzo.game.FOUND_IN_APP
 import it.federicoraponi.yatzo.game.GuestGames
 import it.federicoraponi.yatzo.game.Place
 import it.federicoraponi.yatzo.game.SettingsStore
@@ -49,15 +51,21 @@ class Account(
     private val games: GuestGames,
     private val history: History,
 ) {
-    /** [settled]: the person has decided about the games played before signing in. */
+    /** [settled]: the person has decided about the games played before signing in. [news]: prizes still to announce. */
     @Serializable
-    private data class Saved(val profile: Profile? = null, val settled: Boolean = false)
+    private data class Saved(val profile: Profile? = null, val settled: Boolean = false, val news: Int = 0)
 
     private var saved by mutableStateOf(store.load<Saved>(KEY) ?: Saved())
 
     /** Null for a guest. */
     val profile get() = saved.profile
     val settled get() = saved.settled
+
+    /** The first prize won in the games that the person does not know about yet. */
+    val news get() = Treasure.entries.find { saved.news and it.bit != 0 }
+
+    fun announced(prize: Treasure) = update(saved.copy(news = saved.news and prize.bit.inv()))
+
     val adminUrl get() = "${server.baseUrl}/admin"
 
     /** The passkey prompt that follows the code is open: other questions wait. */
@@ -168,14 +176,16 @@ class Account(
         val fresh = apiJson.decodeFromString<Profile>(answer)
         val known = profile
         val changed = if (known == null) fresh.name.isNotEmpty() else fresh.avatar != known.avatar
-        update(saved.copy(profile = fresh))
+        // On a new device they are not news.
+        val won = if (known == null) 0 else fresh.diceSets and known.diceSets.inv() and FOUND_IN_APP.inv()
+        update(saved.copy(profile = fresh, news = saved.news or won))
         settings.update {
             copy(
                 name = if (fresh.name.isNotEmpty() && fresh.name != known?.name) fresh.name else name,
                 avatar = if (changed) fresh.avatar else avatar,
                 golden = golden || fresh.golden,
                 premium = premium || fresh.premium,
-                wonDice = wonDice or fresh.diceSets,
+                wonDice = wonDice and FOUND_IN_APP or fresh.diceSets,
                 logoTaps = if (fresh.dice) logoTaps.coerceAtLeast(DICE_TAPS) else logoTaps,
             )
         }

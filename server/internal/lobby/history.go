@@ -39,6 +39,12 @@ func (h *Hub) Streak(ctx context.Context, user string) (int, error) {
 	return game.Streak(played, user, quit), nil
 }
 
+// Prizes gives what an account has won in its digital games.
+func (h *Hub) Prizes(ctx context.Context, user string) (int, error) {
+	all, err := h.store.LobbiesOf(ctx, user, "")
+	return game.Prizes(all, user), err
+}
+
 // refreshStreak shows in a lobby the games an account has won in a row.
 func (h *Hub) refreshStreak(ctx context.Context, r *room, user string) error {
 	streak, err := h.Streak(ctx, user)

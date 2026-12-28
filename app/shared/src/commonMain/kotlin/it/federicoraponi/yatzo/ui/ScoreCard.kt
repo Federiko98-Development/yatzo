@@ -76,11 +76,10 @@ import androidx.compose.ui.unit.dp
 import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.BoxBadge
 import it.federicoraponi.yatzo.designsystem.Confetti
-import it.federicoraponi.yatzo.designsystem.GoldInk
-import it.federicoraponi.yatzo.designsystem.LocalGoldTheme
+import it.federicoraponi.yatzo.designsystem.LocalPlate
 import it.federicoraponi.yatzo.designsystem.TurningShape
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
-import it.federicoraponi.yatzo.designsystem.goldPlate
+import it.federicoraponi.yatzo.designsystem.plate
 import it.federicoraponi.yatzo.game.SettingsStore
 import it.federicoraponi.yatzo.lobby.LobbyPlayer
 import it.federicoraponi.yatzo.lobby.LobbyView
@@ -157,13 +156,13 @@ fun SheetView(
 @Composable
 private fun TotalSurface(sheet: Sheet, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val gold = LocalGoldTheme.current
+    val plate = LocalPlate.current
     val shape = MaterialTheme.shapes.extraLargeIncreased
     Card(
-        Modifier.fillMaxWidth().then(if (gold) Modifier.goldPlate(shape, sheet.moves.size) else Modifier),
+        Modifier.fillMaxWidth().then(if (plate != null) Modifier.plate(plate, shape, sheet.moves.size) else Modifier),
         shape = shape,
         colors = when {
-            gold -> CardDefaults.cardColors(Color.Transparent, GoldInk)
+            plate != null -> CardDefaults.cardColors(Color.Transparent, plate.ink)
             sheet.score.complete -> CardDefaults.cardColors(colors.tertiaryContainer, colors.onTertiaryContainer)
             else -> CardDefaults.cardColors(colors.primaryContainer, colors.onPrimaryContainer)
         },
@@ -532,18 +531,18 @@ internal fun CheerOverlay(cheer: Cheer?, onDone: () -> Unit) {
     }
     val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
-    val gold = LocalGoldTheme.current
+    val plate = LocalPlate.current
     AnimatedVisibility(cheer != null, enter = fadeIn(motion.fastEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
         Box(
             Modifier
                 .fillMaxSize()
-                .then(if (gold) Modifier.goldPlate(RectangleShape, burst) else Modifier.background(colors.primaryContainer))
+                .then(if (plate != null) Modifier.plate(plate, RectangleShape, burst) else Modifier.background(colors.primaryContainer))
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDone),
             contentAlignment = Alignment.Center,
         ) {
             val now = cheer ?: shown
             val player = now?.player
-            val ink = if (gold) GoldInk else colors.onPrimaryContainer
+            val ink = plate?.ink ?: colors.onPrimaryContainer
             Confetti(burst)
             Column(
                 Modifier
@@ -554,7 +553,7 @@ internal fun CheerOverlay(cheer: Cheer?, onDone: () -> Unit) {
             ) {
                 TurningShape(220.dp, colors.tertiaryContainer) {
                     if (player != null) {
-                        Avatar(player.avatar, player.name, size = 112.dp, crown = player.crown, streak = player.streak)
+                        Avatar(player.avatar, player.name, size = 112.dp, crown = player.crown, streak = player.streak, lively = true)
                     } else {
                         Text("+${now?.points}", color = colors.onTertiaryContainer, style = MaterialTheme.typography.displayLargeEmphasized)
                     }

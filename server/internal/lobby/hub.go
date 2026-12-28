@@ -35,6 +35,9 @@ type Hub struct {
 		QuitAt(ctx context.Context, user string) (time.Time, error) // zero for never
 	}
 
+	// PrizesOf gives what an account has won. Nil: nobody has an account.
+	PrizesOf func(ctx context.Context, user string) int
+
 	// InGroup tells who may open a lobby for a group. Nil: there are no groups.
 	InGroup func(ctx context.Context, user, group string) (bool, error)
 
@@ -80,7 +83,7 @@ func (h *Hub) create(ctx context.Context, member, user, name string, avatar int,
 	for {
 		l := game.New(newCode(), member, o, time.Now())
 		l.Group = group
-		if err := l.Join(member, name, avatar, false); err != nil {
+		if err := l.Join(member, name, h.wearable(ctx, user, avatar), false); err != nil {
 			return "", err
 		}
 		if user != "" {
@@ -96,6 +99,22 @@ func (h *Hub) create(ctx context.Context, member, user, name string, avatar int,
 
 func (h *Hub) admin(ctx context.Context, user string) bool {
 	return user != "" && h.IsAdmin != nil && h.IsAdmin(ctx, user)
+}
+
+func (h *Hub) prizes(ctx context.Context, user string) int {
+	if user == "" || h.PrizesOf == nil {
+		return 0
+	}
+	return h.PrizesOf(ctx, user)
+}
+
+// wearable gives back the avatar, or a common one when it has not been won.
+// Those found in the app are trusted: guests have them too.
+func (h *Hub) wearable(ctx context.Context, user string, avatar int) int {
+	if avatar <= game.GoldenAvatar || game.MayWear(avatar, h.prizes(ctx, user)|game.FoundInApp) {
+		return avatar
+	}
+	return 0
 }
 
 func newCode() string {

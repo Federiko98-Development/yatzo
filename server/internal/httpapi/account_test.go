@@ -145,8 +145,8 @@ func TestAccounts(t *testing.T) {
 		t.Errorf("the gold must stay: %v", me)
 	}
 	phone.call(200, "PATCH", "/api/me", `{"diceSets":1}`)
-	if me = phone.call(200, "PATCH", "/api/me", `{"diceSets":12}`); me["diceSets"] != 5.0 {
-		t.Errorf("won dice must add up, without unknown ones: %v", me)
+	if me = phone.call(200, "PATCH", "/api/me", `{"diceSets":1020}`); me["diceSets"] != 261.0 {
+		t.Errorf("won dice must add up, without those that only the server gives: %v", me)
 	}
 
 	solo := `{"finishedAt":1700000000000,"sheet":{"options":{"joker":true,"yahtzeeBonus":true},"moves":[` + fullSheet + `]}}`

@@ -79,6 +79,7 @@ func (l *Lobby) Follow(old *Lobby, id string) error {
 		if err != nil {
 			return err
 		}
+		l.member(id).Prizes = m.Prizes
 		added := &l.Players[len(l.Players)-1]
 		added.User, added.Crown, added.Streak = p.User, p.Crown, p.Streak
 		joined = true

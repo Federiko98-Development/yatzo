@@ -41,6 +41,9 @@ func (l *Lobby) Apply(by string, a Action, online func(member string) bool) erro
 		if err != nil {
 			return err
 		}
+		if !MayWear(a.Avatar, l.member(by).Prizes|FoundInApp) {
+			a.Avatar = 0
+		}
 		return l.addPlayer(by, name, a.Avatar)
 	case "player.remove":
 		p := l.player(a.Player)
@@ -349,6 +352,9 @@ func (l *Lobby) removePlayer(id string) error {
 // leave takes a member out with all its players. In a finished game the
 // players stay, so the ranking does not change.
 func (l *Lobby) leave(id string) error {
+	if user := l.Quits(id); user != "" {
+		l.PlayerOf(user, "").Quit = true
+	}
 	if l.Phase != Revealed {
 		for _, p := range slices.Clone(l.Players) {
 			if p.Owner == id && !p.Removed {

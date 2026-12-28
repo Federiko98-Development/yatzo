@@ -47,7 +47,8 @@ const val GOLDEN_AVATAR = 10
 
 /**
  * Shape of a player with the first letter of the name, the [crown] of an admin
- * and the [streak] of games won in a row, from [MIN_STREAK]. Decorative for screen readers.
+ * and the [streak] of games won in a row, from [MIN_STREAK]. The won ones move when [lively].
+ * Decorative for screen readers.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -59,12 +60,13 @@ fun Avatar(
     dimmed: Boolean = false,
     crown: Boolean = false,
     streak: Int = 0,
+    lively: Boolean = false,
 ) {
     val wins = streak.takeIf { it >= MIN_STREAK }
     if (crown || wins != null) {
         // The shape makes room for the badge, so nothing leaves the usual square.
         Box(modifier.size(size)) {
-            Avatar(avatar, name, size = size * 0.92f, dimmed = dimmed)
+            Avatar(avatar, name, size = size * 0.92f, dimmed = dimmed, lively = lively)
             AvatarBadge(wins, crown, size, Modifier.align(Alignment.BottomEnd).alpha(if (dimmed) 0.4f else 1f))
         }
         return
@@ -81,6 +83,11 @@ fun Avatar(
     if (avatar == GOLDEN_AVATAR) {
         val drop = with(LocalDensity.current) { (size * 0.02f).toPx() }
         GoldPlate(size, base) { letter(GoldInk, Shadow(GoldShine, Offset(drop, drop), drop / 2)) }
+        return
+    }
+    Treasure.ofAvatar(avatar)?.let { treasure ->
+        val blur = with(LocalDensity.current) { (size * 0.07f).toPx() }
+        TreasureAvatar(treasure, size, lively, base) { letter(treasure.ink, Shadow(treasure.glow, blurRadius = blur)) }
         return
     }
     val (shape, color) = avatars[avatar.mod(avatars.size)]

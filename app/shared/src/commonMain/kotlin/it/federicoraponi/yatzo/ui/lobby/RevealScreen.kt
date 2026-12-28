@@ -83,7 +83,7 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 TurningShape(220.dp, colors.tertiaryContainer) {
-                    Row { for (winner in winners.take(3)) Avatar(winner.player.avatar, winner.player.name, size = if (winners.size == 1) 112.dp else 60.dp, crown = winner.player.crown, streak = winner.player.streak) }
+                    Row { for (winner in winners.take(3)) Avatar(winner.player.avatar, winner.player.name, size = if (winners.size == 1) 112.dp else 60.dp, crown = winner.player.crown, streak = winner.player.streak, lively = true) }
                 }
                 val names = winners.joinToString { it.player.name }
                 Text(

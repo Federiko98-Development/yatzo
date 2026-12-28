@@ -135,7 +135,7 @@ private fun BoardTurn(view: LobbyView) {
     Text(strings.round(view.round), style = MaterialTheme.typography.headlineSmall)
     AnimatedContent(current) { player ->
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(player.avatar, player.name, size = 120.dp, crown = player.crown, streak = player.streak)
+            Avatar(player.avatar, player.name, size = 120.dp, crown = player.crown, streak = player.streak, lively = true)
             Text(strings.turnOf(player.name), style = MaterialTheme.typography.displayLargeEmphasized)
         }
     }

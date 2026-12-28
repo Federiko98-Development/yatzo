@@ -77,6 +77,7 @@ fun HomeScreen(
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
     var secretDice by rememberSaveable { mutableStateOf(false) }
+    var crystal by rememberSaveable { mutableStateOf(false) }
     var freeDice by rememberSaveable { mutableStateOf(false) }
     var gold by remember { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
@@ -100,7 +101,7 @@ fun HomeScreen(
         ) {
             Spacer(Modifier.height(16.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                LivingLogo(die, settings, onYahtzee = { secretDice = true }) { gold++ }
+                LivingLogo(die, settings, onYahtzee = { secretDice = true }, onGold = { gold++ }) { crystal = true }
                 Spacer(Modifier.height(16.dp))
                 Text("Yatzo", style = MaterialTheme.typography.displayLargeEmphasized)
                 best?.let {
@@ -162,6 +163,7 @@ fun HomeScreen(
     }
 
     Confetti(gold)
+    if (crystal) CrystalAvatarDialog(settings) { crystal = false }
     if (secretDice) SecretDice(rememberDice(null), settings, home = true, sure = true) { secretDice = false }
     if (freeDice) SecretDice(rememberDice(null), settings, home = true) { freeDice = false }
     if (choosing) {

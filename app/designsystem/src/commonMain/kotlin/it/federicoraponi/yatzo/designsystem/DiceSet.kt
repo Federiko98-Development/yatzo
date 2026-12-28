@@ -23,7 +23,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 
 /** How the five dice look. [bit] tells the won ones apart in the settings and in the account. */
-enum class DiceSet(val bit: Int = 0) { Classic, Rainbow(1), TwoTone(2), Night(4), Gold }
+enum class DiceSet(val bit: Int = 0, val treasure: Treasure? = null) {
+    Classic, Rainbow(1), TwoTone(2), Night(4), Gold,
+    Carbon(Treasure.Carbon), Crystal(Treasure.Crystal), Electric(Treasure.Electric), Lava(Treasure.Lava), Galaxy(Treasure.Galaxy);
+
+    constructor(treasure: Treasure) : this(treasure.bit, treasure)
+}
 
 private const val CORNER = 0.32f
 private const val PIPS = 0.545f
@@ -58,6 +63,7 @@ fun SetDie(set: DiceSet, index: Int, face: Int, size: Dp, modifier: Modifier = M
             else PlainDie(face, size, colors.tertiary, colors.onTertiary, modifier)
         DiceSet.Night -> NightDie(face, size, if (dark) colors.primary else colors.inversePrimary, modifier)
         DiceSet.Gold -> GoldDie(face, size, modifier)
+        else -> TreasureDie(set.treasure!!, index, face, size, modifier)
     }
 }
 

@@ -35,9 +35,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import it.federicoraponi.yatzo.designsystem.CRYSTAL_AVATAR_BIT
 import it.federicoraponi.yatzo.designsystem.GoldenDie
 import it.federicoraponi.yatzo.designsystem.RollingPips
 import it.federicoraponi.yatzo.designsystem.TurningShape
+import it.federicoraponi.yatzo.game.CRYSTAL_TAPS
 import it.federicoraponi.yatzo.game.DICE_TAPS
 import it.federicoraponi.yatzo.game.GOLD_TAPS
 import it.federicoraponi.yatzo.game.SettingsStore
@@ -45,16 +47,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val ESCAPE_TAPS = 24
+private const val CRACK_TAPS = 499
 
 /**
  * The die of the home. Tapping it many times is a small secret: it complains,
  * runs away, opens the dice at [DICE_TAPS] taps and turns to gold at [GOLD_TAPS].
- * Then the show is over: a tap only changes the face.
+ * Then a tap only changes the face, but the gold cracks and breaks at [CRYSTAL_TAPS].
  * It has no semantics on purpose: a screen reader would announce a useless button.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LivingLogo(size: Dp, settings: SettingsStore, onYahtzee: () -> Unit, onGold: () -> Unit) {
+fun LivingLogo(size: Dp, settings: SettingsStore, onYahtzee: () -> Unit, onGold: () -> Unit, onCrystal: () -> Unit) {
     val strings by rememberUpdatedState(LocalStrings.current)
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
@@ -80,7 +83,19 @@ fun LivingLogo(size: Dp, settings: SettingsStore, onYahtzee: () -> Unit, onGold:
 
     fun tap() {
         rolls++
-        if (settings.value.golden) return
+        if (settings.value.golden) {
+            if (settings.value.hasCrystalAvatar) return
+            // The gold may come from the account, on a device where nobody has tapped.
+            val count = maxOf(settings.value.logoTaps, GOLD_TAPS) + 1
+            val broken = count >= CRYSTAL_TAPS
+            settings.update { copy(logoTaps = count, wonDice = if (broken) wonDice or CRYSTAL_AVATAR_BIT else wonDice) }
+            strings.logoComplaints[count]?.let(::say)
+            if (broken) {
+                if (settings.value.vibration) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onCrystal()
+            }
+            return
+        }
         val count = settings.value.logoTaps + 1
         settings.update { copy(logoTaps = count, golden = count >= GOLD_TAPS) }
         if (settings.value.vibration) {
@@ -115,7 +130,8 @@ fun LivingLogo(size: Dp, settings: SettingsStore, onYahtzee: () -> Unit, onGold:
             }
             .pointerInput(Unit) { detectTapGestures { tap() } }
         if (gold) {
-            GoldenDie(size, rolls, moving)
+            val broken = (taps - CRACK_TAPS).toFloat() / (CRYSTAL_TAPS - CRACK_TAPS)
+            GoldenDie(size, rolls, moving, cracks = if (settings.value.hasCrystalAvatar) 0f else broken.coerceIn(0f, 1f))
         } else {
             // It gets redder and redder until the dice come out.
             val anger = if (taps < DICE_TAPS) taps.toFloat() / DICE_TAPS else 0f

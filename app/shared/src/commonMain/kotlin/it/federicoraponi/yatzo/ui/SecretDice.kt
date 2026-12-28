@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,13 +63,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import it.federicoraponi.yatzo.BackHandler
+import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.Confetti
 import it.federicoraponi.yatzo.designsystem.DiceSet
-import it.federicoraponi.yatzo.designsystem.GoldInk
 import it.federicoraponi.yatzo.designsystem.Palette
+import it.federicoraponi.yatzo.designsystem.Plate
 import it.federicoraponi.yatzo.designsystem.SetDie
+import it.federicoraponi.yatzo.designsystem.Treasure
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
-import it.federicoraponi.yatzo.designsystem.goldPlate
+import it.federicoraponi.yatzo.designsystem.plate
+import it.federicoraponi.yatzo.game.Settings
 import it.federicoraponi.yatzo.game.SettingsStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -251,15 +255,74 @@ fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false,
 }
 
 /** Tells about new dice above everything else, with the confetti, until the person decides. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PrizeDialog(prize: DiceSet, settings: SettingsStore, onDismiss: () -> Unit) {
     val strings = LocalStrings.current
     val gold = prize == DiceSet.Gold
+    val dice = Choice(strings.useGoldDice) { copy(dice = prize) }
+    PrizeWindow(
+        if (gold) strings.goldWon else strings.diceWon(prize),
+        if (gold) Plate.Gold else null,
+        if (gold) listOf(Choice(strings.useGoldAll) { copy(dice = prize, palette = Palette.Gold) }, dice)
+        else listOf(Choice(strings.useNow, dice.change)),
+        settings, onDismiss,
+    ) { PrizeDice(prize) }
+}
+
+/** The same for what has been won in a digital game: the dice, their avatar and sometimes a theme. */
+@Composable
+fun TreasureDialog(prize: Treasure, settings: SettingsStore, onDismiss: () -> Unit) {
+    val strings = LocalStrings.current
+    val set = DiceSet.entries.first { it.treasure == prize }
+    val dice = Choice(strings.useGoldDice) { copy(dice = set) }
+    val all = Choice(strings.useAll) {
+        copy(dice = set, avatar = prize.avatar, palette = if (prize == Treasure.Carbon) Palette.Carbon else palette)
+    }
+    // The avatar of crystal is won elsewhere, and is still a secret.
+    val alone = prize == Treasure.Crystal
+    PrizeWindow(
+        strings.treasureWon(prize),
+        if (prize == Treasure.Carbon) Plate.Carbon else null,
+        if (alone) listOf(Choice(strings.useNow, dice.change)) else listOf(all, dice),
+        settings, onDismiss,
+    ) {
+        if (!alone) Avatar(prize.avatar, settings.value.name, size = 96.dp, lively = true)
+        PrizeDice(set)
+    }
+}
+
+@Composable
+fun CrystalAvatarDialog(settings: SettingsStore, onDismiss: () -> Unit) {
+    val strings = LocalStrings.current
+    PrizeWindow(
+        strings.crystalAvatarWon, null, listOf(Choice(strings.useIt) { copy(avatar = Treasure.Crystal.avatar) }), settings, onDismiss,
+    ) { Avatar(Treasure.Crystal.avatar, settings.value.name, size = 128.dp, lively = true) }
+}
+
+@Composable
+private fun PrizeDice(set: DiceSet) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (index in 0..<DICE) SetDie(set, index, index + 1, 44.dp) }
+}
+
+/** A way to use a prize at once. */
+private class Choice(val label: String, val change: Settings.() -> Settings)
+
+/** [plate] is what the window is made of, when the prize has a theme. The first of the [choices] stands out. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PrizeWindow(
+    title: String,
+    plate: Plate?,
+    choices: List<Choice>,
+    settings: SettingsStore,
+    onDismiss: () -> Unit,
+    prize: @Composable ColumnScope.() -> Unit,
+) {
+    val strings = LocalStrings.current
     val shape = MaterialTheme.shapes.extraLargeIncreased
-    val ink = if (gold) GoldInk else MaterialTheme.colorScheme.onSurface
-    fun use(theme: Boolean = false) {
-        settings.update { if (theme) copy(dice = prize, palette = Palette.Gold) else copy(dice = prize) }
+    val ink = plate?.ink ?: MaterialTheme.colorScheme.onSurface
+    fun use(choice: Choice) {
+        settings.update(choice.change)
         onDismiss()
     }
     // Only its buttons close it: a tap meant for the dice must not.
@@ -271,7 +334,7 @@ private fun PrizeDialog(prize: DiceSet, settings: SettingsStore, onDismiss: () -
                     .widthIn(max = 380.dp)
                     .fillMaxWidth()
                     .then(
-                        if (gold) Modifier.goldPlate(shape, Unit)
+                        if (plate != null) Modifier.plate(plate, shape, Unit)
                         else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape),
                     )
                     .verticalScroll(rememberScrollState())
@@ -279,24 +342,32 @@ private fun PrizeDialog(prize: DiceSet, settings: SettingsStore, onDismiss: () -
                 Arrangement.spacedBy(24.dp),
                 Alignment.CenterHorizontally,
             ) {
-                Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(8.dp)) {
-                    // On the gold plate the gold dice need their own ground.
-                    val ground = if (gold) Modifier.background(GoldInk, MaterialTheme.shapes.large).padding(10.dp) else Modifier
-                    Row(ground, Arrangement.spacedBy(8.dp)) { for (index in 0..<DICE) SetDie(prize, index, index + 1, 44.dp) }
-                }
-                Text(
-                    if (gold) strings.goldWon else strings.diceWon(prize),
-                    color = ink,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                // On a plate of their own material the dice need another ground.
+                Column(
+                    Modifier
+                        .clearAndSetSemantics {}
+                        .then(if (plate != null) Modifier.background(ink, MaterialTheme.shapes.large).padding(10.dp) else Modifier),
+                    Arrangement.spacedBy(16.dp),
+                    Alignment.CenterHorizontally,
+                    prize,
                 )
+                Text(title, color = ink, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmallEmphasized)
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-                    val main = if (gold) ButtonDefaults.buttonColors(GoldInk, Color.White) else ButtonDefaults.buttonColors()
-                    val plain = if (gold) ButtonDefaults.textButtonColors(contentColor = GoldInk) else ButtonDefaults.textButtonColors()
-                    Button({ use(theme = gold) }, Modifier.fillMaxWidth().heightIn(min = 56.dp), colors = main) {
-                        Text(if (gold) strings.useGoldAll else strings.useNow, style = MaterialTheme.typography.titleMedium)
+                    val main = when (plate) {
+                        null -> ButtonDefaults.buttonColors()
+                        Plate.Gold -> ButtonDefaults.buttonColors(ink, Color.White)
+                        Plate.Carbon -> ButtonDefaults.buttonColors(ink, Color.Black)
                     }
-                    if (gold) TextButton({ use() }, colors = plain) { Text(strings.useGoldDice) }
+                    val plain = if (plate != null) ButtonDefaults.textButtonColors(contentColor = ink) else ButtonDefaults.textButtonColors()
+                    choices.forEachIndexed { index, choice ->
+                        if (index == 0) {
+                            Button({ use(choice) }, Modifier.fillMaxWidth().heightIn(min = 56.dp), colors = main) {
+                                Text(choice.label, style = MaterialTheme.typography.titleMedium)
+                            }
+                        } else {
+                            TextButton({ use(choice) }, colors = plain) { Text(choice.label) }
+                        }
+                    }
                     TextButton(onDismiss, colors = plain) { Text(strings.later) }
                 }
             }
