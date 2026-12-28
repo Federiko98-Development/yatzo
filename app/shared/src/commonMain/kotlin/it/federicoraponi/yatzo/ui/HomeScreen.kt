@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -62,6 +61,7 @@ fun HomeScreen(
     updater: Updater,
     signedIn: Boolean,
     admin: Boolean,
+    streak: Int,
     lobbyCode: String?,
     onGame: () -> Unit,
     onLobby: () -> Unit,
@@ -144,9 +144,9 @@ fun HomeScreen(
             if (signedIn) {
                 val value = settings.value
                 Box(
-                    Modifier.clip(CircleShape).clickable(onClickLabel = strings.profile, role = Role.Button, onClick = onProfile)
+                    Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClickLabel = strings.profile, role = Role.Button, onClick = onProfile)
                         .semantics { contentDescription = strings.profile },
-                ) { Avatar(value.avatar, value.name, size = 48.dp, crown = admin) }
+                ) { Avatar(value.avatar, value.name, size = 48.dp, crown = admin, streak = streak) }
             } else {
                 FilledTonalIconButton(onProfile) { Icon(YatzoIcons.Person, strings.profile) }
             }

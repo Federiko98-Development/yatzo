@@ -81,7 +81,7 @@ internal fun ProgressChart(view: LobbyView, first: String?) {
                                 .widthIn(min = 44.dp, max = 72.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Avatar(player.avatar, player.name, size = 32.dp, crown = player.crown)
+                            Avatar(player.avatar, player.name, size = 32.dp, crown = player.crown, streak = player.streak)
                             Text(
                                 name(player.name),
                                 maxLines = 1,

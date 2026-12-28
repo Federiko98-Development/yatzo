@@ -135,7 +135,7 @@ private fun BoardTurn(view: LobbyView) {
     Text(strings.round(view.round), style = MaterialTheme.typography.headlineSmall)
     AnimatedContent(current) { player ->
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(player.avatar, player.name, size = 120.dp, crown = player.crown)
+            Avatar(player.avatar, player.name, size = 120.dp, crown = player.crown, streak = player.streak)
             Text(strings.turnOf(player.name), style = MaterialTheme.typography.displayLargeEmphasized)
         }
     }
@@ -191,7 +191,7 @@ private fun BoardPlayers(view: LobbyView) {
                 Arrangement.spacedBy(12.dp),
                 Alignment.CenterVertically,
             ) {
-                Avatar(player.avatar, player.name, size = 48.dp, dimmed = !player.online, crown = player.crown)
+                Avatar(player.avatar, player.name, size = 48.dp, dimmed = !player.online, crown = player.crown, streak = player.streak)
                 Text(player.name, style = MaterialTheme.typography.titleLargeEmphasized)
             }
         }

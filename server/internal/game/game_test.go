@@ -340,3 +340,46 @@ func TestCreatorOfOlderLobbies(t *testing.T) {
 		t.Errorf("creator %q, host %q", l.Creator, l.Host)
 	}
 }
+
+func TestStreak(t *testing.T) {
+	day := 0
+	// Totals of u1 and of the others, a negative one for who has left.
+	played := func(totals ...int) *Lobby {
+		day++
+		l := &Lobby{Phase: Revealed, Ended: time.Unix(int64(day)*86400, 0)}
+		for i, total := range totals {
+			p := Player{ID: string(rune('a' + i)), Removed: total < 0, Sheet: rules.Sheet{{Category: rules.Chance, Value: max(total, 0)}}}
+			if i == 0 {
+				p.User = "u1"
+			}
+			l.Players = append(l.Players, p)
+		}
+		return l
+	}
+	lost, won, tied, alone := played(10, 20), played(20, 10), played(15, 15), played(9, -1)
+	for _, c := range []struct {
+		games []*Lobby
+		want  int
+	}{
+		{nil, 0},
+		{[]*Lobby{lost, won}, 1},
+		{[]*Lobby{alone, tied, lost, won}, 2}, // in any order, without the game nobody else finished
+		{[]*Lobby{won, tied, played(5, 6)}, 0},
+	} {
+		if got := Streak(c.games, "u1"); got != c.want {
+			t.Errorf("streak %d, want %d", got, c.want)
+		}
+	}
+
+	l := played(20, 10)
+	l.Phase, l.Host, l.Players[1].User, l.Members = Finished, "anna", "u2", []Member{{ID: "anna"}}
+	if !l.SetStreak("u1", 2) || l.SetStreak("u1", 2) || !l.SetStreak("u2", 4) || l.SetStreak("", 3) {
+		t.Error("the streak must change once, and never for a guest")
+	}
+	if err := l.Apply("anna", Action{Type: "reveal"}, func(string) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	if l.Players[0].Streak != 3 || l.Players[1].Streak != 0 || l.SetStreak("u1", 1) {
+		t.Errorf("after the reveal: %+v", l.Players)
+	}
+}

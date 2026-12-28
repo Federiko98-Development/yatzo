@@ -126,6 +126,11 @@ func (h *Hub) serve(w http.ResponseWriter, req *http.Request, code, user string,
 			slog.Error("claim player", "error", err)
 		}
 	}
+	if user != "" {
+		if err := h.refreshStreak(req.Context(), r, user); err != nil {
+			slog.Error("win streak", "error", err)
+		}
+	}
 
 	ctx, cancel := context.WithCancel(req.Context())
 	defer cancel()

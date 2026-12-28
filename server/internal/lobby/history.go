@@ -23,6 +23,22 @@ func (h *Hub) Played(ctx context.Context, user, member string) ([]*game.Lobby, e
 	return list, nil
 }
 
+// refreshStreak shows in a lobby the games an account has won in a row.
+func (h *Hub) refreshStreak(ctx context.Context, r *room, user string) error {
+	played, err := h.Played(ctx, user, "")
+	if err != nil {
+		return err
+	}
+	streak := game.Streak(played, user)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	next, err := clone(r.state)
+	if err != nil || r.closed || !next.SetStreak(user, streak) {
+		return err
+	}
+	return r.changeLocked(func(l *game.Lobby) error { l.SetStreak(user, streak); return nil })
+}
+
 // Result is a finished game as its players saw it. ErrNotFound for the others.
 func (h *Hub) Result(ctx context.Context, code, user, member string) (game.View, error) {
 	r, err := h.acquire(ctx, normalize(code))

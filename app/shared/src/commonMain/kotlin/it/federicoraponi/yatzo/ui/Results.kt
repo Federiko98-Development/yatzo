@@ -29,6 +29,7 @@ internal fun RankItem(
     index: Int,
     count: Int,
     highlighted: Boolean,
+    streak: Int = 0,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -42,7 +43,7 @@ internal fun RankItem(
         leadingContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$position", style = MaterialTheme.typography.headlineSmallEmphasized)
-                Avatar(avatar, name, crown = crown)
+                Avatar(avatar, name, crown = crown, streak = streak)
             }
         },
         trailingContent = { Text("$total", style = MaterialTheme.typography.headlineSmallEmphasized) },

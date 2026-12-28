@@ -34,7 +34,7 @@ internal fun Awards(awards: List<Award>) {
                 shapes = ListItemDefaults.segmentedShapes(index, awards.size),
                 colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
                 verticalAlignment = Alignment.CenterVertically,
-                leadingContent = { Avatar(player.avatar, player.name, crown = player.crown) },
+                leadingContent = { Avatar(player.avatar, player.name, crown = player.crown, streak = player.streak) },
                 overlineContent = { Text(strings.nameOrDeleted(player.name)) },
                 supportingContent = { Text(strings.remark(award)) },
             ) { Text(strings.title(award.kind), style = MaterialTheme.typography.titleMediumEmphasized) }
@@ -56,7 +56,7 @@ internal fun PictureAwards(awards: List<Award>) {
                 Arrangement.spacedBy(12.dp),
                 Alignment.CenterVertically,
             ) {
-                Avatar(award.player.avatar, award.player.name, size = 36.dp, crown = award.player.crown)
+                Avatar(award.player.avatar, award.player.name, size = 36.dp, crown = award.player.crown, streak = award.player.streak)
                 Column {
                     Text(strings.title(award.kind), color = colors.onSurface, style = MaterialTheme.typography.titleSmallEmphasized)
                     Text(strings.remark(award), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

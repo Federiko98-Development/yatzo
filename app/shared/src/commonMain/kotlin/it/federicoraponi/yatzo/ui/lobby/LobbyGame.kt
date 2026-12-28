@@ -371,7 +371,7 @@ private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Un
             ) {
                 // The badge stays inside: the rounded tile would cut what sticks out.
                 Box(Modifier.width(72.dp), Alignment.BottomCenter) {
-                    Avatar(player.avatar, player.name, Modifier.padding(top = 6.dp, bottom = 2.dp), dimmed = !player.online, crown = player.crown)
+                    Avatar(player.avatar, player.name, Modifier.padding(top = 6.dp, bottom = 2.dp), dimmed = !player.online, crown = player.crown, streak = player.streak)
                     if (last != null) MoveBadge(last.move, Modifier.align(Alignment.TopEnd))
                 }
                 Text(player.name, maxLines = 1, style = MaterialTheme.typography.labelMedium)
@@ -531,7 +531,7 @@ private fun MoveToast(
     val last = view.last ?: return
     val player = view.player(last.player) ?: return
     Toast(shown, last.version, colors.inverseSurface, colors.inverseOnSurface, onDismiss) {
-        Avatar(player.avatar, player.name, crown = player.crown)
+        Avatar(player.avatar, player.name, crown = player.crown, streak = player.streak)
         MoveText(player.name, last, Modifier.weight(1f), correction)
         Text("${last.move.value}", style = MaterialTheme.typography.headlineMediumEmphasized)
         if (last.canContest) {
@@ -564,7 +564,7 @@ private fun MoveText(name: String, last: LastMove, modifier: Modifier, correctio
 private fun MoveRow(view: LobbyView, last: LastMove) {
     val player = view.player(last.player) ?: return
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(player.avatar, player.name, crown = player.crown)
+        Avatar(player.avatar, player.name, crown = player.crown, streak = player.streak)
         MoveText(player.name, last, Modifier.weight(1f))
         Text("${last.move.value}", style = MaterialTheme.typography.displaySmallEmphasized)
     }
@@ -622,7 +622,7 @@ private fun PassThePhone(view: LobbyView, onOpen: (String) -> Unit) {
     if (current != null) {
         StatusCard(colors.primaryContainer, colors.onPrimaryContainer) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(current.avatar, current.name, size = 64.dp, crown = current.crown)
+                Avatar(current.avatar, current.name, size = 64.dp, crown = current.crown, streak = current.streak)
                 Text(strings.passTo(current.name), style = MaterialTheme.typography.headlineSmallEmphasized)
             }
             BigButton(strings.iAm(current.name)) { onOpen(current.id) }

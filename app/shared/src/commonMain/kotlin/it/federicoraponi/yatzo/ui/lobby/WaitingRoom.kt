@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.designsystem.Avatar
+import it.federicoraponi.yatzo.designsystem.MIN_STREAK
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.game.SettingsStore
 import it.federicoraponi.yatzo.lobby.LobbyAction
@@ -273,6 +274,7 @@ internal fun PlayerItem(
     val notes = listOfNotNull(
         strings.you.takeIf { player.mine },
         strings.host.takeIf { player == view.hostPlayer },
+        strings.winsInARow(player.streak).takeIf { player.streak >= MIN_STREAK },
         strings.offline.takeIf { !player.online },
     )
     SegmentedListItem(
@@ -284,7 +286,7 @@ internal fun PlayerItem(
                 if (handle) {
                     Icon(YatzoIcons.Handle, null, Modifier.padding(end = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Avatar(player.avatar, player.name, dimmed = !player.online, crown = player.crown)
+                Avatar(player.avatar, player.name, dimmed = !player.online, crown = player.crown, streak = player.streak)
             }
         },
         supportingContent = if (notes.isEmpty()) null else ({ Text(notes.joinToString(" · ")) }),

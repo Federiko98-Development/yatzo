@@ -107,6 +107,7 @@ func (l *Lobby) Apply(by string, a Action, online func(member string) bool) erro
 		l.Phase = Revealed
 		l.Ended = time.Now()
 		l.Last = nil
+		l.countStreaks()
 		return nil
 	}
 	return ErrUnknownAction

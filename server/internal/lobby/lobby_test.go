@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/game"
+	"github.com/Federiko98-Development/yatzo/server/internal/rules"
 )
 
 type fixture struct {
@@ -182,6 +183,35 @@ func TestCreatorIsHostAgain(t *testing.T) {
 	bruno.until("still host", func(m message) bool { return m.Host })
 	f.dial(code, "anna").until("role back", func(m message) bool { return m.Host })
 	bruno.until("role returned", func(m message) bool { return !m.Host })
+}
+
+func TestStreakInALobby(t *testing.T) {
+	store := NewMemoryStore()
+	f, _ := newFixture(t, store, time.Minute)
+	sheet := func(total int) rules.Sheet { return rules.Sheet{{Category: rules.Chance, Value: total}} }
+	for i, code := range []string{"AAA222", "BBB222"} {
+		l := game.New(code, "x", rules.Options{}, time.Unix(int64(i), 0))
+		l.Phase, l.Ended = game.Revealed, time.Unix(int64(i), 0)
+		l.Players = []game.Player{{ID: "1", User: "u1", Sheet: sheet(20)}, {ID: "2", Sheet: sheet(10)}}
+		if err := store.CreateLobby(f.ctx, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code := f.create("anna")
+	anna := f.dial(code, "anna")
+	anna.until("a guest without streak", func(m message) bool { return len(m.Players) == 1 && m.Players[0].Streak == 0 })
+	r, err := f.hub.acquire(f.ctx, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.hub.release(r)
+	if err := r.change(func(l *game.Lobby) error { l.Players[0].User = "u1"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.hub.refreshStreak(f.ctx, r, "u1"); err != nil {
+		t.Fatal(err)
+	}
+	anna.until("streak", func(m message) bool { return m.Players[0].Streak == 2 })
 }
 
 func TestAccess(t *testing.T) {

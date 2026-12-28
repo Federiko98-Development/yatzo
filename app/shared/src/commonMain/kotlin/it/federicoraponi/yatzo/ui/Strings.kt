@@ -272,6 +272,7 @@ interface Strings {
     fun codeSent(email: String): String
     fun passkeyOf(date: String): String
     fun wonOf(players: Int): String
+    fun winsInARow(wins: Int): String
     fun placeOf(position: Int, players: Int): String
 
     fun name(category: Category): String
@@ -618,6 +619,7 @@ object ItalianStrings : Strings {
     override fun codeSent(email: String) = "Abbiamo inviato un codice a $email. Vale 10 minuti."
     override fun passkeyOf(date: String) = "Passkey del $date"
     override fun wonOf(players: Int) = "Vittoria tra $players giocatori"
+    override fun winsInARow(wins: Int) = "$wins vittorie di fila"
     override fun placeOf(position: Int, players: Int) = "$position° su $players"
 
     override fun name(category: Category) = when (category) {
@@ -988,6 +990,7 @@ object EnglishStrings : Strings {
     override fun codeSent(email: String) = "We sent a code to $email. It works for 10 minutes."
     override fun passkeyOf(date: String) = "Passkey from $date"
     override fun wonOf(players: Int) = "Won among $players players"
+    override fun winsInARow(wins: Int) = "$wins wins in a row"
     override fun placeOf(position: Int, players: Int) = "Place $position of $players"
 
     override fun name(category: Category) = when (category) {

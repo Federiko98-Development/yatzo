@@ -42,7 +42,7 @@ import it.federicoraponi.yatzo.toPng
 import kotlinx.coroutines.delay
 
 /** A line of the shared ranking. */
-internal data class Place(val position: Int, val avatar: Int, val name: String, val total: Int, val crown: Boolean)
+internal data class Place(val position: Int, val avatar: Int, val name: String, val total: Int, val crown: Boolean, val streak: Int = 0)
 
 private const val IMAGE_WIDTH = 1080f
 
@@ -95,7 +95,7 @@ private fun RankingPicture(places: List<Place>, awards: List<Award>, date: Strin
         ) {
             Row {
                 for (winner in winners.take(3)) {
-                    Avatar(winner.avatar, winner.name, size = if (winners.size == 1) 84.dp else 40.dp, crown = winner.crown)
+                    Avatar(winner.avatar, winner.name, size = if (winners.size == 1) 84.dp else 40.dp, crown = winner.crown, streak = winner.streak)
                 }
             }
         }
@@ -118,7 +118,7 @@ private fun RankingPicture(places: List<Place>, awards: List<Award>, date: Strin
                 ) {
                     val ink = if (place.position == 1) colors.onTertiaryContainer else colors.onSurface
                     Text("${place.position}", Modifier.widthIn(min = 24.dp), ink, style = MaterialTheme.typography.titleLargeEmphasized)
-                    Avatar(place.avatar, place.name, size = 36.dp, crown = place.crown)
+                    Avatar(place.avatar, place.name, size = 36.dp, crown = place.crown, streak = place.streak)
                     Text(
                         strings.nameOrDeleted(place.name),
                         Modifier.weight(1f),

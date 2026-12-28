@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -161,25 +160,4 @@ private fun place(shape: Path, side: Float, scale: Float, degrees: Float) = Path
             translate(-0.5f, -0.5f)
         },
     )
-}
-
-/** Worn by the admins: the server decides who they are. */
-@Composable
-internal fun Crown(width: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(width, width * 0.72f)) {
-        val (w, h) = this.size
-        val shape = Path().apply {
-            moveTo(w * 0.14f, h * 0.92f)
-            lineTo(w * 0.05f, h * 0.24f)
-            lineTo(w * 0.30f, h * 0.50f)
-            lineTo(w * 0.50f, h * 0.08f)
-            lineTo(w * 0.70f, h * 0.50f)
-            lineTo(w * 0.95f, h * 0.24f)
-            lineTo(w * 0.86f, h * 0.92f)
-            close()
-        }
-        // The dark edge keeps it apart from any shape and background.
-        drawPath(shape, GoldInk, style = Stroke(w * 0.16f, join = StrokeJoin.Round))
-        drawPath(shape, Brush.verticalGradient(listOf(Color(0xFFFFE89A), Color(0xFFE9AE2B))))
-    }
 }

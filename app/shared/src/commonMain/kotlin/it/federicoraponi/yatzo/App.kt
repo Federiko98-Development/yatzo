@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.intl.Locale
 import it.federicoraponi.yatzo.account.Account
 import it.federicoraponi.yatzo.account.History
+import it.federicoraponi.yatzo.account.winStreak
 import it.federicoraponi.yatzo.designsystem.YatzoTheme
 import it.federicoraponi.yatzo.game.GuestGames
 import it.federicoraponi.yatzo.game.LanguageChoice
@@ -40,6 +41,7 @@ import it.federicoraponi.yatzo.ui.lobby.CreateLobbyScreen
 import it.federicoraponi.yatzo.ui.lobby.JoinLobbyScreen
 import it.federicoraponi.yatzo.ui.lobby.LobbyScreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class Screen { Home, Game, CreateLobby, JoinLobby, Lobby, Settings, Profile, History, Guide }
 
@@ -89,6 +91,8 @@ fun App(platform: Platform) {
     }
 
     fun home() {
+        // The game may have changed the streak on the home.
+        if (screen == Screen.Lobby && profile != null) scope.launch { history.refresh() }
         lobby.close()
         games.archive()
         screen = Screen.Home
@@ -113,6 +117,7 @@ fun App(platform: Platform) {
                             updater = updater,
                             signedIn = profile != null,
                             admin = profile?.admin == true,
+                            streak = winStreak(history.all),
                             lobbyCode = lobby.code,
                             onGame = { screen = Screen.Game },
                             onLobby = { lobby.code?.let(::enter) },

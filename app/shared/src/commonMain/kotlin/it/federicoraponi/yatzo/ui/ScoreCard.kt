@@ -554,7 +554,7 @@ internal fun CheerOverlay(cheer: Cheer?, onDone: () -> Unit) {
             ) {
                 TurningShape(220.dp, colors.tertiaryContainer) {
                     if (player != null) {
-                        Avatar(player.avatar, player.name, size = 112.dp, crown = player.crown)
+                        Avatar(player.avatar, player.name, size = 112.dp, crown = player.crown, streak = player.streak)
                     } else {
                         Text("+${now?.points}", color = colors.onTertiaryContainer, style = MaterialTheme.typography.displayLargeEmphasized)
                     }

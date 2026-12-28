@@ -51,7 +51,7 @@ func (l *Lobby) Forget(user string) {
 		if m := l.member(p.Owner); m != nil {
 			m.Name = ""
 		}
-		p.User, p.Name, p.Crown = "", "", false
+		p.User, p.Name, p.Crown, p.Streak = "", "", false, 0
 	}
 }
 
@@ -80,7 +80,7 @@ func (l *Lobby) Follow(old *Lobby, id string) error {
 			return err
 		}
 		added := &l.Players[len(l.Players)-1]
-		added.User, added.Crown = p.User, p.Crown
+		added.User, added.Crown, added.Streak = p.User, p.Crown, p.Streak
 		joined = true
 	}
 	if joined {

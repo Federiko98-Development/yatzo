@@ -67,6 +67,8 @@ data class LobbyPlayer(
     val removed: Boolean,
     /** The person is an admin. */
     val crown: Boolean = false,
+    /** Games won in a row. Guests have none. */
+    val streak: Int = 0,
     /** Null until the reveal, unless the player is on this device. */
     val sheet: List<Move>? = null,
 )

@@ -39,10 +39,16 @@ private val avatars = listOf(
 /** Avatars that everyone can pick. */
 val avatarCount = avatars.size
 
+/** A single win is not a streak yet. */
+const val MIN_STREAK = 2
+
 /** Extra avatar for who finds the golden die. Same number on the server. */
 const val GOLDEN_AVATAR = 10
 
-/** Shape of a player with the first letter of the name, and the [crown] of an admin. Decorative for screen readers. */
+/**
+ * Shape of a player with the first letter of the name, the [crown] of an admin
+ * and the [streak] of games won in a row, from [MIN_STREAK]. Decorative for screen readers.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Avatar(
@@ -52,12 +58,14 @@ fun Avatar(
     size: Dp = 44.dp,
     dimmed: Boolean = false,
     crown: Boolean = false,
+    streak: Int = 0,
 ) {
-    if (crown) {
-        // The shape makes room for the crown, so nothing leaves the usual square.
-        Box(modifier.size(size), contentAlignment = Alignment.BottomCenter) {
-            Avatar(avatar, name, size = size * 0.84f, dimmed = dimmed)
-            Crown(size * 0.46f, Modifier.align(Alignment.TopCenter).alpha(if (dimmed) 0.4f else 1f))
+    val wins = streak.takeIf { it >= MIN_STREAK }
+    if (crown || wins != null) {
+        // The shape makes room for the badge, so nothing leaves the usual square.
+        Box(modifier.size(size)) {
+            Avatar(avatar, name, size = size * 0.92f, dimmed = dimmed)
+            AvatarBadge(wins, crown, size, Modifier.align(Alignment.BottomEnd).alpha(if (dimmed) 0.4f else 1f))
         }
         return
     }

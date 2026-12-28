@@ -83,7 +83,7 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 TurningShape(220.dp, colors.tertiaryContainer) {
-                    Row { for (winner in winners.take(3)) Avatar(winner.player.avatar, winner.player.name, size = if (winners.size == 1) 112.dp else 60.dp, crown = winner.player.crown) }
+                    Row { for (winner in winners.take(3)) Avatar(winner.player.avatar, winner.player.name, size = if (winners.size == 1) 112.dp else 60.dp, crown = winner.player.crown, streak = winner.player.streak) }
                 }
                 val names = winners.joinToString { it.player.name }
                 Text(
@@ -99,7 +99,7 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
                 enter = expandVertically(motion.defaultSpatialSpec()) + scaleIn(motion.defaultSpatialSpec()) + fadeIn(),
             ) {
                 val player = place.player
-                RankItem(place.position, player.avatar, player.name, player.crown, place.total, index, ranked.size, place.position == 1) {
+                RankItem(place.position, player.avatar, player.name, player.crown, place.total, index, ranked.size, place.position == 1, player.streak) {
                     reading = player
                 }
             }
@@ -130,7 +130,7 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
         }
     }
     if (sharing) {
-        val places = ranked.map { Place(it.position, it.player.avatar, it.player.name, it.total, it.player.crown) }
+        val places = ranked.map { Place(it.position, it.player.avatar, it.player.name, it.total, it.player.crown, it.player.streak) }
         ShareRanking(platform, places, awards, remember { Clock.System.now().toEpochMilliseconds() }) { sharing = false }
     }
 }
