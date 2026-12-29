@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.ktor.http.HttpMethod
+import it.federicoraponi.yatzo.medal.PlayerCard
 import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.net.Server
 import it.federicoraponi.yatzo.net.apiJson
@@ -111,6 +112,9 @@ class Groups(private val server: Server) {
     suspend fun preview(invite: String): GroupPreview = apiJson.decodeFromString(call(HttpMethod.Get, "/invite/$invite"))
 
     suspend fun join(invite: String): GroupDetail = detail(call(HttpMethod.Post, "/join", apiJson.encodeToString(Change(invite = invite))))
+
+    /** The card of a member, about all their games. */
+    suspend fun card(id: String, member: String): PlayerCard = apiJson.decodeFromString(call(HttpMethod.Get, "/$id/members/$member"))
 
     suspend fun remove(id: String, member: String) {
         call(HttpMethod.Delete, "/$id/members/$member")

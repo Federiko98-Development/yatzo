@@ -83,6 +83,7 @@ import it.federicoraponi.yatzo.lobby.LobbyAction
 import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.Phase
 import it.federicoraponi.yatzo.lobby.blindSheet
+import it.federicoraponi.yatzo.medal.PlayerCard
 import it.federicoraponi.yatzo.rules.Category
 import it.federicoraponi.yatzo.rules.Move
 import it.federicoraponi.yatzo.rules.Sheet
@@ -119,6 +120,7 @@ internal fun LobbyGame(
     view: LobbyView,
     connected: Boolean,
     settings: SettingsStore,
+    card: suspend (String) -> PlayerCard,
     send: (LobbyAction) -> Boolean,
     onBack: () -> Unit,
     onLeave: () -> Unit,
@@ -143,6 +145,8 @@ internal fun LobbyGame(
     var managing by remember { mutableStateOf(false) }
     var dock by remember { mutableIntStateOf(0) }
     var reading by remember { mutableStateOf(false) }
+    /** The player whose card is open. */
+    var opened by remember { mutableStateOf<String?>(null) }
     var asking by remember(view.turn) { mutableStateOf(false) }
     var cheer by remember { mutableStateOf<Cheer?>(null) }
     // With more players on this phone, the sheet that its owner chose to open.
@@ -234,7 +238,7 @@ internal fun LobbyGame(
                         RollDiceButton { rolling = true }
                     }
                 }
-                PlayerStrip(view, onReview = { reviewing = true }) { managing = true }
+                PlayerStrip(view, onReview = { reviewing = true }, onOpen = { opened = it }) { managing = true }
                 Box(Modifier.onSizeChanged(keepSheetStill)) {
                     if (view.phase == Phase.Playing) {
                         AbsentCard(view, connected, { standingIn = true }, send)
@@ -323,7 +327,7 @@ internal fun LobbyGame(
         }
     }
     if (reviewing && view.contest == null) {
-        ReviewSheet(view, connected, send, { reviewing = false }) {
+        ReviewSheet(view, connected, send, { reviewing = false }, { reviewing = false; opened = it }) {
             reviewing = false
             correcting = true
         }
@@ -356,15 +360,26 @@ internal fun LobbyGame(
             if (send(LobbyAction("fix", player = fixed.id, box = wrongBox, move = move))) fixing = null
         }
     }
-    if (managing) ManageSheet(view, connected, send, { managing = false }, onLeave)
+    if (managing) ManageSheet(view, connected, send, { managing = false }, { opened = it }, onLeave)
+    opened?.let(view::player)?.let { player ->
+        PlayerSheet(player, card, { opened = null }) {
+            if (!managing) {
+                BigButton(strings.allPlayers, main = false) {
+                    opened = null
+                    managing = true
+                }
+            }
+        }
+    }
 }
 
 /**
  * Everyone in turn order: the current player stands out, who is away is dimmed.
- * Who made the last move has a badge, and a tap there opens it.
+ * Who made the last move has a badge, and a tap there opens it. On the others
+ * it opens their card, or the list of the players for who has none.
  */
 @Composable
-private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Unit) {
+private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onOpen: (String) -> Unit, onClick: () -> Unit) {
     val strings = LocalStrings.current
     Row(
         Modifier
@@ -377,8 +392,10 @@ private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Un
         for (player in view.players.filterNot { it.removed }) {
             val active = player.id == view.current
             val last = view.last?.takeIf { it.player == player.id }
-            val review = if (last == null) Modifier else {
-                Modifier
+            val tap = when {
+                last == null && !player.card -> Modifier
+                last == null -> Modifier.clickable(onClickLabel = strings.cardOf(player.name), role = Role.Button) { onOpen(player.id) }
+                else -> Modifier
                     .clickable(onClickLabel = strings.showMove, role = Role.Button, onClick = onReview)
                     .semantics { contentDescription = "${player.name}, ${strings.name(last.move.category)}, ${last.move.value}" }
             }
@@ -387,7 +404,7 @@ private fun PlayerStrip(view: LobbyView, onReview: () -> Unit, onClick: () -> Un
                     .clip(MaterialTheme.shapes.large)
                     .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                     .semantics { if (active) stateDescription = strings.turnOf(player.name) }
-                    .then(review)
+                    .then(tap)
                     .padding(horizontal = 4.dp, vertical = 6.dp)
                     .widthIn(min = 72.dp, max = 100.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -600,10 +617,12 @@ private fun ReviewSheet(
     connected: Boolean,
     send: (LobbyAction) -> Boolean,
     onDismiss: () -> Unit,
+    onOpen: (String) -> Unit,
     onCorrect: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val last = view.last ?: return
+    val player = view.player(last.player)
     FullSheet(onDismiss) {
         MoveRow(view, last)
         if (last.canCorrect) BigButton(strings.correct, enabled = connected, onClick = onCorrect)
@@ -612,6 +631,7 @@ private fun ReviewSheet(
                 if (send(LobbyAction("contest", version = last.version))) onDismiss()
             }
         }
+        if (player?.card == true) BigButton(strings.cardOf(player.name), YatzoIcons.Person, main = false) { onOpen(player.id) }
     }
 }
 
@@ -665,6 +685,7 @@ private fun ManageSheet(
     connected: Boolean,
     send: (LobbyAction) -> Boolean,
     onDismiss: () -> Unit,
+    onOpen: (String) -> Unit,
     onLeave: () -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -675,7 +696,7 @@ private fun ManageSheet(
         Text(strings.turnOrderHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             players.forEachIndexed { index, player ->
-                PlayerItem(view, player, index, players.size) {
+                PlayerItem(view, player, index, players.size, { onOpen(player.id) }) {
                     if (view.host && !player.mine) {
                         IconButton({ removing = player.id }) { Icon(YatzoIcons.Close, strings.remove(player.name)) }
                     }

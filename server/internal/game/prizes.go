@@ -56,7 +56,7 @@ func Prizes(lobbies []*Lobby, user string) int {
 		if !l.Digital {
 			continue
 		}
-		if slices.ContainsFunc(l.Players, func(p Player) bool { return p.User == user && p.Quit }) {
+		if l.quitBy(user) {
 			streak = 0
 			continue
 		}

@@ -195,7 +195,7 @@ func TestAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.Phase, l.Current = game.Playing, l.Players[0].ID
-	l.Players[0].Sheet = rules.Sheet{{Category: rules.Chance, Value: 29}}
+	l.Players[0].Sheet = rules.Sheet{{Category: rules.Chance, Value: 98765}}
 	if err := db.SaveLobby(ctx, l); err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestAccounts(t *testing.T) {
 			t.Errorf("admin page without %q", want)
 		}
 	}
-	for _, no := range []string{"29", "<b>Bruno", device(tablet), "ZgotmplZ"} {
+	for _, no := range []string{"98765", "<b>Bruno", device(tablet), "ZgotmplZ"} {
 		if strings.Contains(strings.SplitN(html, "</style>", 2)[1], no) {
 			t.Errorf("admin page shows %q", no)
 		}

@@ -117,7 +117,7 @@ func (q *Queries) GroupByInvite(ctx context.Context, invite string) (Group, erro
 }
 
 const groupMembers = `-- name: GroupMembers :many
-SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen, users.dice_sets, users.quit_at FROM users JOIN group_members ON user_id = users.id
+SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen, users.dice_sets, users.quit_at, users.medals, users.medal FROM users JOIN group_members ON user_id = users.id
 WHERE group_id = $1 ORDER BY joined_at, user_id
 `
 
@@ -147,6 +147,8 @@ func (q *Queries) GroupMembers(ctx context.Context, groupID string) ([]GroupMemb
 			&i.User.LastSeen,
 			&i.User.DiceSets,
 			&i.User.QuitAt,
+			&i.User.Medals,
+			&i.User.Medal,
 		); err != nil {
 			return nil, err
 		}

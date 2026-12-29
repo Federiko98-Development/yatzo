@@ -40,6 +40,7 @@ import it.federicoraponi.yatzo.ui.ItalianStrings
 import it.federicoraponi.yatzo.ui.JoinGroupScreen
 import it.federicoraponi.yatzo.ui.LocalGridSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
+import it.federicoraponi.yatzo.ui.MedalsDialog
 import it.federicoraponi.yatzo.ui.ProfileScreen
 import it.federicoraponi.yatzo.ui.SettingsScreen
 import it.federicoraponi.yatzo.ui.TreasureDialog
@@ -176,6 +177,7 @@ fun App(platform: Platform) {
                 if (updater.asking) Confirm(strings.allowInstall, strings.goOn, { updater.answer(false) }) { updater.answer(true) }
                 val news = account.news
                 if (news != null && screen == Screen.Home) TreasureDialog(news, settings) { account.announced(news) }
+                else if (account.medalNews > 0 && screen == Screen.Home) MedalsDialog(account) { screen = Screen.Profile }
                 AnimatedContent(screen) { target ->
                     when (target) {
                         Screen.Home -> HomeScreen(

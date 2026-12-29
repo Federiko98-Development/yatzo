@@ -54,6 +54,7 @@ import it.federicoraponi.yatzo.group.GroupPreview
 import it.federicoraponi.yatzo.group.GroupStats
 import it.federicoraponi.yatzo.group.Groups
 import it.federicoraponi.yatzo.group.Person
+import it.federicoraponi.yatzo.medal.PlayerCard
 import it.federicoraponi.yatzo.ui.lobby.QrCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -266,7 +267,7 @@ fun GroupScreen(
             Kind.Digital -> shown.digital
         } ?: shown.stats
         MemberSheet(
-            shown, stats, member,
+            shown, stats, member, { groups.card(id, member.id) },
             onDismiss = { reading = null },
             onRemove = {
                 reading = null
@@ -400,23 +401,21 @@ private fun Records(group: GroupDetail, stats: GroupStats) {
     }
 }
 
-/** One member against each of the others. */
+/** The card of a member, then how they did against each of the others. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MemberSheet(group: GroupDetail, stats: GroupStats, person: Person, onDismiss: () -> Unit, onRemove: (() -> Unit)?) {
+private fun MemberSheet(group: GroupDetail, stats: GroupStats, person: Person, card: suspend () -> PlayerCard, onDismiss: () -> Unit, onRemove: (() -> Unit)?) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
     var removing by remember { mutableStateOf(false) }
     FullSheet(onDismiss) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(person.avatar, person.name, size = 64.dp, crown = person.crown)
-            Text(strings.nameOrNone(person.name), style = MaterialTheme.typography.headlineMediumEmphasized)
-        }
+        PlayerCardContent(person.name, person.avatar, person.crown, card)
         val played = stats.members.find { it.id == person.id }
         if (played == null) {
             Text(strings.neverTogether, style = MaterialTheme.typography.bodyLarge)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionTitle(strings.inThisGroup)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile("${played.wins}/${played.games}", strings.winsInGroup, main = true, Modifier.weight(1f))
                     StatTile("${played.average}", strings.averageTile, main = false, Modifier.weight(1f))

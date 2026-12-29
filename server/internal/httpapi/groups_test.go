@@ -117,6 +117,33 @@ func TestGroups(t *testing.T) {
 		t.Errorf("group of three: %v", g["stats"])
 	}
 
+	// The medals of the account, and its card for the others.
+	me := toJSON(anna.call(200, "GET", "/api/me", ""))
+	if !strings.Contains(me, `"kind":"wins"`) || !strings.Contains(me, `"medal":"wins"`) || strings.Contains(me, "zeros") {
+		t.Errorf("medals: %s", me)
+	}
+	anna.call(400, "PATCH", "/api/me", `{"medal":"photo"}`) // not won
+	anna.call(200, "PATCH", "/api/me", `{"medal":"wins"}`)
+	card := bruno.call(200, "GET", path+"/members/"+ids["Anna"], "")
+	if card["games"] != 2.0 || card["wins"] != 1.0 || card["best"] != 20.0 || card["medal"].(map[string]any)["kind"] != "wins" || strings.Contains(toJSON(card), "@") {
+		t.Errorf("card: %v", card)
+	}
+	guest.call(401, "GET", path+"/members/"+ids["Anna"], "")
+	stranger := person("Dario")
+	stranger.call(404, "GET", path+"/members/"+ids["Anna"], "")
+	bruno.call(404, "GET", path+"/members/"+ids["Dario"], "")
+
+	// In a lobby only who is in reads the card, and the end tells the new medals.
+	code := anna.call(201, "POST", "/api/lobbies", `{"name":"Anna","options":{}}`)["code"].(string)
+	stranger.call(404, "GET", "/api/lobbies/"+code+"/players/p1", "")
+	bruno.call(200, "POST", "/api/lobbies/"+code+"/join", `{"name":"Bruno"}`)
+	guest.call(200, "POST", "/api/lobbies/"+code+"/join", `{"name":"Guest"}`)
+	if card = guest.call(200, "GET", "/api/lobbies/"+code+"/players/p1", ""); card["wins"] != 1.0 || strings.Contains(toJSON(card), ids["Anna"]) {
+		t.Errorf("card in a lobby: %v", card)
+	}
+	bruno.call(404, "GET", "/api/lobbies/"+code+"/players/p3", "") // a guest has none
+	bruno.call(404, "GET", "/api/lobbies/"+code+"/players/p9", "")
+
 	// Digital games are a secret for who has not found the dice.
 	finish(true, map[string]int{"Anna": 10, "Bruno": 15})
 	if g = carla.call(200, "GET", path, ""); g["stats"].(map[string]any)["games"] != 3.0 || strings.Contains(toJSON(g), "digital") {
@@ -131,7 +158,7 @@ func TestGroups(t *testing.T) {
 	// A lobby for the group.
 	lobbyFor := `{"name":"Bruno","options":{},"group":"` + g["id"].(string) + `"}`
 	guest.call(409, "POST", "/api/lobbies", lobbyFor)
-	code := bruno.call(201, "POST", "/api/lobbies", lobbyFor)["code"].(string)
+	code = bruno.call(201, "POST", "/api/lobbies", lobbyFor)["code"].(string)
 	if seen := toJSON(anna.call(200, "GET", "/api/groups", "")); !strings.Contains(seen, `"code":"`+code+`"`) {
 		t.Errorf("anna does not see the lobby: %s", seen)
 	}

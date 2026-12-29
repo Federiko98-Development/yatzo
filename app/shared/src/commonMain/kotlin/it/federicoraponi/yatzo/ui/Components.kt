@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,8 +38,13 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -61,7 +67,13 @@ fun BackButton(onClick: () -> Unit) {
 /** A page with a large title and a scrolling column. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun Page(title: String, onBack: () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
+fun Page(
+    title: String,
+    onBack: () -> Unit,
+    scroll: ScrollState = rememberScrollState(),
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val background = MaterialTheme.colorScheme.surfaceContainer
     Scaffold(
@@ -71,6 +83,7 @@ fun Page(title: String, onBack: () -> Unit, scroll: ScrollState = rememberScroll
             LargeFlexibleTopAppBar(
                 title = { Text(title) },
                 navigationIcon = { BackButton(onBack) },
+                actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(background, scrolledContainerColor = background),
                 scrollBehavior = scrollBehavior,
             )
@@ -158,6 +171,64 @@ fun SwitchItem(
         trailingContent = { Switch(checked, onCheckedChange = null) },
         supportingContent = hint?.let { { Text(it) } },
     ) { Text(title) }
+}
+
+/** One item of a list that leads somewhere. [danger] is for what cannot be undone. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ActionItem(
+    title: String,
+    icon: ImageVector,
+    index: Int,
+    count: Int,
+    hint: String? = null,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+    opens: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val content = if (danger) colors.error else colors.onSurface
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        enabled = enabled,
+        verticalAlignment = Alignment.CenterVertically,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = colors.surfaceBright,
+            contentColor = content,
+            leadingContentColor = if (danger) content else colors.onSurfaceVariant,
+            disabledContainerColor = colors.surfaceBright,
+        ),
+        leadingContent = { Icon(icon, null) },
+        trailingContent = if (opens) ({ Icon(YatzoIcons.Expand, null, Modifier.rotate(-90f)) }) else null,
+        supportingContent = hint?.let { { Text(it) } },
+    ) { Text(title) }
+}
+
+/** The rules of a lobby in one item, which opens the switches. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LobbyRules(options: GameOptions, enabled: Boolean = true, onChange: (GameOptions) -> Unit) {
+    val strings = LocalStrings.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    val limit = options.maxContests
+    val active = listOfNotNull(
+        strings.yahtzeeBonusOption.takeIf { options.yahtzeeBonus },
+        strings.jokerOption.takeIf { options.joker },
+        strings.zeroYahtzeeOption.takeIf { options.zeroYahtzeeLast },
+        strings.diceHelpOption.takeIf { options.diceHelp },
+        if (limit == null) strings.contestOption else strings.contestsEach(limit).takeIf { limit > 0 },
+    )
+    ActionItem(strings.rules, YatzoIcons.List, 0, 1, active.joinToString(" · ").ifEmpty { strings.noRules }, opens = true) { open = true }
+    if (open) {
+        FullSheet({ open = false }) {
+            Text(strings.rules, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.headlineSmallEmphasized)
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                OptionSwitches(options, enabled, lobby = true, onChange)
+            }
+        }
+    }
 }
 
 @Composable

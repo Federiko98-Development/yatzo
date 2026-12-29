@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -230,6 +231,57 @@ func TestStreakInALobby(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Error("who abandons a game keeps the streak")
+}
+
+func TestMedalsInALobby(t *testing.T) {
+	f, _ := newFixture(t, NewMemoryStore(), time.Minute)
+	medals := &fakeMedals{won: map[string]game.Medals{}}
+	f.hub.Medals = medals
+	code := f.create("anna")
+	f.join(code, "bruno")
+	anna, bruno := f.dial(code, "anna"), f.dial(code, "bruno")
+	r, err := f.hub.acquire(f.ctx, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.hub.release(r)
+	if err := r.change(func(l *game.Lobby) error {
+		l.Phase = game.Finished
+		for i, value := range []int{20, 19} {
+			l.Players[i].User = []string{"u1", "u2"}[i]
+			l.Players[i].Sheet = rules.Sheet{{Category: rules.Chance, Value: value}}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	anna.send(`{"type":"reveal"}`)
+	end := bruno.until("medals", func(m message) bool { return len(m.Medals) > 0 })
+	want := []game.NewMedal{{Player: "p1", Kind: "photo", Level: 1, Of: 1, Goal: 1}, {Player: "p1", Kind: "wins", Level: 1, Of: 3, Goal: 1}}
+	if !slices.Equal(end.Medals, want) {
+		t.Errorf("medals of the game: %+v", end.Medals)
+	}
+	if card, err := f.hub.Card(f.ctx, "u2"); err != nil || card.Medal != nil || card.Games != 1 || card.Wins != 0 || card.Best != 19 {
+		t.Errorf("card of the loser: %+v, %v", card, err)
+	}
+}
+
+type fakeMedals struct {
+	mu  sync.Mutex
+	won map[string]game.Medals
+}
+
+func (m *fakeMedals) Medals(_ context.Context, user string) (game.Medals, string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.won[user], "", nil
+}
+
+func (m *fakeMedals) SaveMedals(_ context.Context, user string, medals game.Medals) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.won[user] = medals
+	return nil
 }
 
 type fakeQuits struct {

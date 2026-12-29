@@ -184,6 +184,15 @@ func (s *Service) replyMe(c *gin.Context, user User) {
 		fail(c, err)
 		return
 	}
+	medals, won, err := s.lobbies.MedalsOf(c.Request.Context(), user.ID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	shown := ""
+	if held := won.Shown(user.Medal); held != nil {
+		shown = held.Kind
+	}
 	list := make([]gin.H, len(passkeys))
 	for i, p := range passkeys {
 		list[i] = gin.H{"id": p.ID, "createdAt": p.CreatedAt.UnixMilli()}
@@ -191,7 +200,7 @@ func (s *Service) replyMe(c *gin.Context, user User) {
 	c.JSON(http.StatusOK, gin.H{
 		"email": user.Email, "name": user.Name, "avatar": user.Avatar,
 		"dice": user.Dice, "golden": user.Golden, "premium": user.Premium, "diceSets": user.DiceSets, "passkeys": list,
-		"admin": s.admin(user), "streak": streak,
+		"admin": s.admin(user), "streak": streak, "medals": medals, "medal": shown,
 	})
 }
 
@@ -221,6 +230,7 @@ func (s *Service) updateMe(c *gin.Context, user User) {
 		Golden   bool    `json:"golden"`
 		Premium  bool    `json:"premium"`
 		DiceSets int     `json:"diceSets"`
+		Medal    *string `json:"medal"`
 	}
 	if c.ShouldBindJSON(&body) != nil {
 		httputil.Refuse(c, http.StatusBadRequest, "bad_request")
@@ -247,6 +257,13 @@ func (s *Service) updateMe(c *gin.Context, user User) {
 	}
 	if body.Language == "it" || body.Language == "en" {
 		user.Language = body.Language
+	}
+	if body.Medal != nil {
+		if len(user.Medals[*body.Medal]) == 0 {
+			httputil.Refuse(c, http.StatusBadRequest, "bad_request")
+			return
+		}
+		user.Medal = *body.Medal
 	}
 	if err := s.store.SaveUser(c.Request.Context(), user); err != nil {
 		fail(c, err)

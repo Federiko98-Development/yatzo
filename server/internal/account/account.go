@@ -16,6 +16,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/Federiko98-Development/yatzo/server/internal/game"
 	"github.com/Federiko98-Development/yatzo/server/internal/lobby"
 	"github.com/Federiko98-Development/yatzo/server/internal/rules"
 )
@@ -36,6 +37,8 @@ type User struct {
 	LastSeen  *time.Time // the day, nil when it was before they were kept
 	DiceSets  int        // one bit for each look of the dice
 	QuitAt    *time.Time // the last abandoned game, nil without any
+	Medals    game.Medals
+	Medal     string // the kind shown to the others, empty for the best one
 }
 
 // Player is an account as the admin page shows it.
@@ -72,6 +75,7 @@ type Store interface {
 	DeleteUser(ctx context.Context, id string) error
 	// MarkSeen records that the user is here today.
 	MarkSeen(ctx context.Context, user string) error
+	SaveMedals(ctx context.Context, user string, medals game.Medals) error
 	// MarkQuit records that the user has just abandoned a game.
 	MarkQuit(ctx context.Context, user string) error
 	// Players lists every account, the last seen first.
@@ -127,8 +131,26 @@ func New(o Options, store Store, mail Mailer, lobbies *lobby.Hub) (*Service, err
 	if store != nil {
 		lobbies.Quits = quits{store}
 		lobbies.PrizesOf = s.prizesOf
+		lobbies.Medals = medals{store}
 	}
 	return s, nil
+}
+
+// medals gives to the lobbies the medals already won.
+type medals struct{ store Store }
+
+func (m medals) Medals(ctx context.Context, user string) (game.Medals, string, error) {
+	u, err := m.store.User(ctx, user)
+	return u.Medals, u.Medal, err
+}
+
+func (m medals) SaveMedals(ctx context.Context, user string, won game.Medals) error {
+	return m.store.SaveMedals(ctx, user, won)
+}
+
+// Card shows an account to who plays with it.
+func (s *Service) Card(ctx context.Context, user string) (lobby.Card, error) {
+	return s.lobbies.Card(ctx, user)
 }
 
 // quits tells the lobbies who has abandoned a game.

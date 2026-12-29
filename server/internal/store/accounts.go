@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/account"
+	"github.com/Federiko98-Development/yatzo/server/internal/game"
 	"github.com/Federiko98-Development/yatzo/server/internal/store/db"
 )
 
@@ -38,8 +39,12 @@ func (s *Store) User(ctx context.Context, id string) (account.User, error) {
 func (s *Store) SaveUser(ctx context.Context, u account.User) error {
 	return s.q.SaveUser(ctx, db.SaveUserParams{
 		ID: u.ID, Name: u.Name, Avatar: u.Avatar, Language: u.Language, Dice: u.Dice, Golden: u.Golden, Premium: u.Premium,
-		DiceSets: u.DiceSets,
+		DiceSets: u.DiceSets, Medal: u.Medal,
 	})
+}
+
+func (s *Store) SaveMedals(ctx context.Context, user string, medals game.Medals) error {
+	return s.q.SaveMedals(ctx, db.SaveMedalsParams{ID: user, Medals: medals})
 }
 
 // DeleteUser also deletes, by cascade, everything that belongs to the user.

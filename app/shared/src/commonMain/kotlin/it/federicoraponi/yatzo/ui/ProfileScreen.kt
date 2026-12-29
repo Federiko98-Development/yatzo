@@ -48,6 +48,7 @@ fun ProfileScreen(account: Account, settings: SettingsStore, onBack: () -> Unit)
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
     val request = remember { Request() }
+    val showing = remember { Request() }
     fun run(block: suspend () -> Unit) {
         scope.launch { request.run(block) }
     }
@@ -60,6 +61,7 @@ fun ProfileScreen(account: Account, settings: SettingsStore, onBack: () -> Unit)
             onName = { settings.update { copy(name = it) } },
             onAvatar = { settings.update { copy(avatar = it) } },
         )
+        if (profile != null) MedalShelf(profile, showing) { scope.launch { showing.run { account.showMedal(it) } } }
         SectionTitle(strings.account)
         if (profile == null) SignIn(account, request, ::run) else SignedIn(account, profile, request, ::run)
     }
@@ -175,50 +177,70 @@ private fun ColumnScope.EmailEntry(
     ) { Text(if (sent) strings.changeEmail else strings.cancel) }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** One item, which opens everything about the account. */
 @Composable
 private fun ColumnScope.SignedIn(account: Account, profile: Profile, request: Request, run: (suspend () -> Unit) -> Unit) {
     val strings = LocalStrings.current
-    var removing by remember { mutableStateOf<String?>(null) }
-    var deleting by remember { mutableStateOf(false) }
-    val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright)
-    val count = profile.passkeys.size + 1
-
-    SegmentedListItem(
-        shapes = ListItemDefaults.segmentedShapes(0, count),
-        colors = colors,
-        leadingContent = { Icon(YatzoIcons.Mail, null) },
-        supportingContent = { Text(strings.signedInHint) },
-    ) { Text(profile.email) }
-    profile.passkeys.forEachIndexed { index, passkey ->
-        val name = strings.passkeyOf(formatDate(passkey.createdAt, strings.languageTag))
-        SegmentedListItem(
-            shapes = ListItemDefaults.segmentedShapes(index + 1, count),
-            verticalAlignment = Alignment.CenterVertically,
-            colors = colors,
-            leadingContent = { Icon(YatzoIcons.Key, null) },
-            trailingContent = { IconButton({ removing = passkey.id }) { Icon(YatzoIcons.Close, strings.remove(name)) } },
-        ) { Text(name) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    ActionItem(profile.email, YatzoIcons.Mail, 0, 1, strings.accountActions, opens = true) {
+        request.error = null
+        open = true
     }
-    // Here a passkey can only fail to be created.
-    ErrorText(request.error?.let { if (it == "passkey_failed" || it == "passkey_refused") "passkey_not_created" else it })
-    Spacer(Modifier.height(12.dp))
+    if (!open) AccountError(request)
     if (profile.passkeys.isEmpty()) {
+        Spacer(Modifier.height(12.dp))
         AccountCard(strings.passkeyHint) {
             BigButton(strings.addPasskey, YatzoIcons.Key, enabled = !request.running) { run(account::addPasskey) }
         }
-    } else {
-        BigButton(strings.addPasskey, YatzoIcons.Key, main = false, enabled = !request.running) { run(account::addPasskey) }
     }
-    if (profile.admin) {
-        val links = LocalUriHandler.current
-        Spacer(Modifier.height(8.dp))
-        BigButton(strings.adminPage, YatzoIcons.Person, main = false) { links.openUri(account.adminUrl) }
+    if (open) AccountSheet(account, profile, request, run) { open = false }
+}
+
+/** Here a passkey can only fail to be created. */
+@Composable
+private fun ColumnScope.AccountError(request: Request) =
+    ErrorText(request.error?.let { if (it == "passkey_failed" || it == "passkey_refused") "passkey_not_created" else it })
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AccountSheet(
+    account: Account,
+    profile: Profile,
+    request: Request,
+    run: (suspend () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val strings = LocalStrings.current
+    val links = LocalUriHandler.current
+    var removing by remember { mutableStateOf<String?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    FullSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = 8.dp)) {
+            Text(strings.account, style = MaterialTheme.typography.headlineSmallEmphasized)
+            Text(profile.email, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+        }
+        AccountError(request)
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            val count = profile.passkeys.size + 1
+            profile.passkeys.forEachIndexed { index, passkey ->
+                val name = strings.passkeyOf(formatDate(passkey.createdAt, strings.languageTag))
+                SegmentedListItem(
+                    shapes = ListItemDefaults.segmentedShapes(index, count),
+                    verticalAlignment = Alignment.CenterVertically,
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+                    leadingContent = { Icon(YatzoIcons.Key, null) },
+                    trailingContent = { IconButton({ removing = passkey.id }) { Icon(YatzoIcons.Close, strings.remove(name)) } },
+                ) { Text(name) }
+            }
+            ActionItem(strings.addPasskey, YatzoIcons.Add, count - 1, count, enabled = !request.running) { run(account::addPasskey) }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            val first = if (profile.admin) 1 else 0
+            if (profile.admin) ActionItem(strings.adminPage, YatzoIcons.Person, 0, 3, opens = true) { links.openUri(account.adminUrl) }
+            ActionItem(strings.signOut, YatzoIcons.Exit, first, first + 2, enabled = !request.running) { run(account::signOut) }
+            ActionItem(strings.deleteAccount, YatzoIcons.Delete, first + 1, first + 2, enabled = !request.running, danger = true) { deleting = true }
+        }
     }
-    Spacer(Modifier.height(24.dp))
-    BigButton(strings.signOut, YatzoIcons.Exit, main = false, enabled = !request.running) { run(account::signOut) }
-    Spacer(Modifier.height(8.dp))
-    BigButton(strings.deleteAccount, YatzoIcons.Delete, enabled = !request.running, danger = true) { deleting = true }
 
     removing?.let { id ->
         Confirm(strings.removePasskeyQuestion, strings.removePasskey, { removing = null }) { run { account.removePasskey(id) } }

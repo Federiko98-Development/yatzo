@@ -3,6 +3,8 @@ package lobby
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"reflect"
 	"time"
 
 	"github.com/Federiko98-Development/yatzo/server/internal/game"
@@ -43,6 +45,93 @@ func (h *Hub) Streak(ctx context.Context, user string) (int, error) {
 func (h *Hub) Prizes(ctx context.Context, user string) (int, error) {
 	all, err := h.store.LobbiesOf(ctx, user, "")
 	return game.Prizes(all, user), err
+}
+
+// MedalsOf counts the medals of an account, and saves the new ones: they stay
+// also when a game is no longer there to prove them.
+func (h *Hub) MedalsOf(ctx context.Context, user string) ([]game.Progress, game.Medals, error) {
+	all, err := h.store.LobbiesOf(ctx, user, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	before, _, err := h.Medals.Medals(ctx, user)
+	if err != nil {
+		return nil, nil, err
+	}
+	list, won := game.AwardMedals(all, user, before)
+	if !reflect.DeepEqual(before, won) {
+		err = h.Medals.SaveMedals(ctx, user, won)
+	}
+	return list, won, err
+}
+
+// Card is what the others see of an account.
+type Card struct {
+	Medal  *game.Held  `json:"medal,omitempty"` // the one it shows
+	Medals []game.Held `json:"medals"`
+	Games  int         `json:"games"`
+	Wins   int         `json:"wins"`
+	Best   int         `json:"best"`
+	Streak int         `json:"streak,omitempty"`
+}
+
+func (h *Hub) Card(ctx context.Context, user string) (Card, error) {
+	if user == "" || h.Medals == nil {
+		return Card{}, ErrNotFound
+	}
+	_, won, err := h.MedalsOf(ctx, user)
+	if err != nil {
+		return Card{}, err
+	}
+	_, chosen, err := h.Medals.Medals(ctx, user)
+	if err != nil {
+		return Card{}, err
+	}
+	played, err := h.Played(ctx, user, "")
+	if err != nil {
+		return Card{}, err
+	}
+	streak, err := h.Streak(ctx, user)
+	if err != nil {
+		return Card{}, err
+	}
+	card := Card{Medal: won.Shown(chosen), Medals: won.Held(), Games: len(played), Streak: streak}
+	for _, l := range played {
+		p := l.PlayerOf(user, "")
+		if first, counts := l.Won(p); first && counts {
+			card.Wins++
+		}
+		card.Best = max(card.Best, p.Sheet.Score(l.Options).Total)
+	}
+	return card, nil
+}
+
+// award tells a lobby which medals its players have won with the game just ended.
+func (r *room) award(ctx context.Context) {
+	if r.hub.Medals == nil {
+		return
+	}
+	r.mu.Lock()
+	ended := r.state
+	r.mu.Unlock()
+	var medals []game.NewMedal
+	for _, p := range ended.Players {
+		if p.User == "" || p.Removed {
+			continue
+		}
+		_, won, err := r.hub.MedalsOf(ctx, p.User)
+		if err != nil {
+			slog.Error("medals", "error", err) // the profile will count them again
+			continue
+		}
+		medals = append(medals, ended.WonNow(p.ID, won)...)
+	}
+	if len(medals) == 0 {
+		return
+	}
+	if err := r.change(func(l *game.Lobby) error { l.Medals = medals; return nil }); err != nil {
+		slog.Error("medals in a lobby", "error", err)
+	}
 }
 
 // refreshStreak shows in a lobby the games an account has won in a row.

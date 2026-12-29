@@ -15,6 +15,7 @@ import it.federicoraponi.yatzo.game.Place
 import it.federicoraponi.yatzo.game.SettingsStore
 import it.federicoraponi.yatzo.game.load
 import it.federicoraponi.yatzo.game.save
+import it.federicoraponi.yatzo.medal.MedalProgress
 import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.net.Server
 import it.federicoraponi.yatzo.net.apiJson
@@ -34,6 +35,10 @@ data class Profile(
     val admin: Boolean = false,
     /** Lobby games won in a row. */
     val streak: Int = 0,
+    /** Null until the server tells them. The surprises are here only once won. */
+    val medals: List<MedalProgress>? = null,
+    /** The kind of the medal that the others see. */
+    val medal: String = "",
 )
 
 @Serializable
@@ -51,9 +56,12 @@ class Account(
     private val games: GuestGames,
     private val history: History,
 ) {
-    /** [settled]: the person has decided about the games played before signing in. [news]: prizes still to announce. */
+    /**
+     * [settled]: the person has decided about the games played before signing in. [news]: prizes still to announce.
+     * [medals]: how many had been won before the app knew about them, until it is announced.
+     */
     @Serializable
-    private data class Saved(val profile: Profile? = null, val settled: Boolean = false, val news: Int = 0)
+    private data class Saved(val profile: Profile? = null, val settled: Boolean = false, val news: Int = 0, val medals: Int = 0)
 
     private var saved by mutableStateOf(store.load<Saved>(KEY) ?: Saved())
 
@@ -65,6 +73,14 @@ class Account(
     val news get() = Treasure.entries.find { saved.news and it.bit != 0 }
 
     fun announced(prize: Treasure) = update(saved.copy(news = saved.news and prize.bit.inv()))
+
+    val medalNews get() = saved.medals
+
+    fun medalsAnnounced() = update(saved.copy(medals = 0))
+
+    /** Chooses the medal that the others see. */
+    suspend fun showMedal(kind: String) =
+        receive(server.call(HttpMethod.Patch, "/me", apiJson.encodeToString(Showcase(kind))))
 
     val adminUrl get() = "${server.baseUrl}/admin"
 
@@ -178,7 +194,9 @@ class Account(
         val changed = if (known == null) fresh.name.isNotEmpty() else fresh.avatar != known.avatar
         // On a new device they are not news.
         val won = if (known == null) 0 else fresh.diceSets and known.diceSets.inv() and FOUND_IN_APP.inv()
-        update(saved.copy(profile = fresh, news = saved.news or won))
+        // The later ones are announced at the end of their game.
+        val medals = if (known == null || known.medals != null) saved.medals else fresh.medals.orEmpty().count { it.level > 0 && it.medal != null }
+        update(saved.copy(profile = fresh, news = saved.news or won, medals = medals))
         settings.update {
             copy(
                 name = if (fresh.name.isNotEmpty() && fresh.name != known?.name) fresh.name else name,
@@ -236,6 +254,9 @@ class Account(
         val premium: Boolean,
         val diceSets: Int,
     )
+
+    @Serializable
+    private data class Showcase(val medal: String)
 
     @Serializable
     private data class Ceremony(val session: String, val options: JsonObject)

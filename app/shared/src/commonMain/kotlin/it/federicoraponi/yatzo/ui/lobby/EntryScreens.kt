@@ -43,8 +43,8 @@ import it.federicoraponi.yatzo.lobby.Phase
 import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.ErrorText
+import it.federicoraponi.yatzo.ui.LobbyRules
 import it.federicoraponi.yatzo.ui.LocalStrings
-import it.federicoraponi.yatzo.ui.OptionSwitches
 import it.federicoraponi.yatzo.ui.Page
 import it.federicoraponi.yatzo.ui.Request
 import it.federicoraponi.yatzo.ui.SectionTitle
@@ -99,8 +99,8 @@ fun CreateLobbyScreen(api: LobbyApi, settings: SettingsStore, group: String?, on
 
     Page(strings.createLobby, onBack) {
         ProfileFields(strings.yourName, name, avatar, settings.value.wonAvatars, { name = it }, { avatar = it })
-        SectionTitle(strings.rules)
-        OptionSwitches(options, lobby = true) { options = it }
+        Spacer(Modifier.height(16.dp))
+        LobbyRules(options) { options = it }
         Spacer(Modifier.height(16.dp))
         ErrorText(request.error)
         BigButton(strings.create, YatzoIcons.AddPerson, enabled = name.isNotBlank() && !request.running) {

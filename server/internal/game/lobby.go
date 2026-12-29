@@ -126,7 +126,8 @@ type Lobby struct {
 	Next       string         `json:"next,omitempty"`  // code of the rematch
 	Group      string         `json:"group,omitempty"` // whose members can see it and enter
 	CreatedAt  time.Time      `json:"createdAt"`
-	Ended      time.Time      `json:"ended,omitzero"` // when the ranking was revealed
+	Medals     []NewMedal     `json:"medals,omitempty"` // won with this game
+	Ended      time.Time      `json:"ended,omitzero"`   // when the ranking was revealed
 }
 
 func New(code, host string, options rules.Options, now time.Time) *Lobby {

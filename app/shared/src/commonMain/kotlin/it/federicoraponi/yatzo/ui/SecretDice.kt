@@ -168,11 +168,10 @@ fun RollDiceButton(onClick: () -> Unit) {
 /**
  * Five dice to roll. In a game the user still writes the score. From the [home] turns never end
  * and the best rolls win something, except the [sure] one that opens them the first time.
- * [footer] is for what else can be done with them.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false, sure: Boolean = false, footer: @Composable () -> Unit = {}, onClose: () -> Unit) {
+fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false, sure: Boolean = false, onClose: () -> Unit) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
@@ -236,7 +235,6 @@ fun SecretDice(table: DiceTable, settings: SettingsStore, home: Boolean = false,
                         enabled = !table.rolling && (table.over || table.held.size < DICE),
                     ) { scope.launch { roll() } }
                 }
-                footer()
             }
             FilledTonalIconButton(onClose, Modifier.align(Alignment.TopStart).padding(12.dp)) {
                 Icon(YatzoIcons.Close, strings.back)

@@ -46,8 +46,6 @@ import it.federicoraponi.yatzo.lobby.LobbyAction
 import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.Proposal
 import it.federicoraponi.yatzo.lobby.Table
-import it.federicoraponi.yatzo.ui.BigButton
-import it.federicoraponi.yatzo.ui.Confirm
 import it.federicoraponi.yatzo.ui.ContentWidth
 import it.federicoraponi.yatzo.ui.DICE
 import it.federicoraponi.yatzo.ui.Die
@@ -201,15 +199,6 @@ internal fun DiceDock(
             }
         }
     }
-}
-
-/** In the dice of the waiting room, only when everyone has them. */
-@Composable
-internal fun ProposeButton(onPropose: () -> Unit) {
-    val strings = LocalStrings.current
-    var asking by remember { mutableStateOf(false) }
-    BigButton(strings.digitalGame, YatzoIcons.Trophy, main = false) { asking = true }
-    if (asking) Confirm(strings.digitalAbout, strings.propose, { asking = false }, onPropose)
 }
 
 /** Asks who has not answered yet, and tells the others who is missing. */

@@ -62,19 +62,31 @@ func TestUsers(t *testing.T) {
 	if u.ID == "" || u.Email != "carla@example.com" || u.Language != "en" || time.Since(u.CreatedAt).Abs() > time.Minute {
 		t.Errorf("new user: %+v", u)
 	}
-	if again, err := s.UserByEmail(ctx, "carla@example.com", "it"); err != nil || again != u {
+	if again, err := s.UserByEmail(ctx, "carla@example.com", "it"); err != nil || !reflect.DeepEqual(again, u) {
 		t.Errorf("same address: %+v, %v", again, err)
 	}
 	u.Name, u.Avatar, u.Language, u.Dice, u.Golden, u.Premium, u.DiceSets = "Carla", 7, "it", true, true, true, 5
 	if err := s.SaveUser(ctx, u); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.User(ctx, u.ID); err != nil || got != u {
+	if got, err := s.User(ctx, u.ID); err != nil || !reflect.DeepEqual(got, u) {
 		t.Errorf("saved %+v, got %+v, %v", u, got, err)
+	}
+	medals := game.Medals{"wins": {1, 2}}
+	if err := s.SaveMedals(ctx, u.ID, medals); err != nil {
+		t.Fatal(err)
+	}
+	u.Medal = "wins"
+	if err := s.SaveUser(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	u.Medals = medals // saving the rest leaves them there
+	if got, err := s.User(ctx, u.ID); err != nil || !reflect.DeepEqual(got, u) {
+		t.Errorf("medals: %+v, %v", got, err)
 	}
 	u.Name, u.Avatar, u.Dice = "", 0, false // zero values are values too
 	_ = s.SaveUser(ctx, u)
-	if got, _ := s.User(ctx, u.ID); got != u {
+	if got, _ := s.User(ctx, u.ID); !reflect.DeepEqual(got, u) {
 		t.Errorf("cleared %+v, got %+v", u, got)
 	}
 	if _, err := s.User(ctx, "nobody"); !errors.Is(err, account.ErrNotFound) {

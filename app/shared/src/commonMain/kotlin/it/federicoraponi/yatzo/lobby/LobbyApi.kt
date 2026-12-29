@@ -1,6 +1,7 @@
 package it.federicoraponi.yatzo.lobby
 
 import io.ktor.http.HttpMethod
+import it.federicoraponi.yatzo.medal.PlayerCard
 import it.federicoraponi.yatzo.net.Server
 import it.federicoraponi.yatzo.net.apiJson
 import it.federicoraponi.yatzo.rules.GameOptions
@@ -18,6 +19,10 @@ class LobbyApi(internal val server: Server) {
     }
 
     suspend fun qr(code: String): LobbyQr = apiJson.decodeFromString(server.call(HttpMethod.Get, "/lobbies/$code/qr"))
+
+    /** The card of a player with an account. */
+    suspend fun card(code: String, player: String): PlayerCard =
+        apiJson.decodeFromString(server.call(HttpMethod.Get, "/lobbies/$code/players/$player"))
 
     /** Enters the rematch of a finished game, creating it when nobody did. Returns its code. */
     suspend fun rematch(code: String): String = code(server.call(HttpMethod.Post, "/lobbies/$code/rematch"))

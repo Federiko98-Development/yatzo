@@ -30,6 +30,7 @@ type View struct {
 	DigitalReady bool          `json:"digitalReady,omitempty"`
 	Proposal     *ProposalView `json:"proposal,omitempty"`
 	Table        *TableView    `json:"table,omitempty"`
+	Medals       []NewMedal    `json:"medals,omitempty"` // won with this game
 }
 
 type PlayerView struct {
@@ -42,6 +43,7 @@ type PlayerView struct {
 	Removed bool         `json:"removed"`
 	Crown   bool         `json:"crown,omitempty"`
 	Streak  int          `json:"streak,omitempty"`
+	Card    bool         `json:"card,omitempty"` // has an account, whose card can be opened
 	Sheet   *rules.Sheet `json:"sheet,omitempty"`
 }
 
@@ -73,7 +75,7 @@ func (l *Lobby) View(to string, online func(member string) bool) View {
 	for _, p := range l.Players {
 		pv := PlayerView{
 			ID: p.ID, Name: p.Name, Avatar: p.Avatar, Mine: p.Owner == to,
-			Host: p.Owner == l.Host, Online: online(p.Owner), Removed: p.Removed, Crown: p.Crown, Streak: p.Streak,
+			Host: p.Owner == l.Host, Online: online(p.Owner), Removed: p.Removed, Crown: p.Crown, Streak: p.Streak, Card: p.User != "",
 		}
 		if (pv.Mine && !p.Removed) || l.Phase == Revealed {
 			sheet := append(rules.Sheet{}, p.Sheet...)
@@ -108,7 +110,7 @@ func (l *Lobby) View(to string, online func(member string) bool) View {
 		v.Contest = &ContestView{By: l.memberName(l.Contest.By), CanAnswer: l.canAnswer(to)}
 	}
 	if l.Phase == Revealed {
-		v.Contests, v.Next = l.Contests, l.Next
+		v.Contests, v.Next, v.Medals = l.Contests, l.Next, l.Medals
 	}
 	l.viewDigital(&v, to)
 	return v

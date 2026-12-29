@@ -187,6 +187,11 @@ func (r *room) read(ctx context.Context, c *conn) {
 			}
 			cancel()
 		}
+		if err == nil && action.Type == "reveal" {
+			save, cancel := context.WithTimeout(context.Background(), saveTimeout)
+			r.award(save)
+			cancel()
+		}
 		if err == nil && action.Type == "leave" {
 			return
 		}

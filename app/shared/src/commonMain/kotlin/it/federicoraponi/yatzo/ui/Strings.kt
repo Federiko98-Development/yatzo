@@ -3,6 +3,7 @@ package it.federicoraponi.yatzo.ui
 import androidx.compose.runtime.staticCompositionLocalOf
 import it.federicoraponi.yatzo.designsystem.DiceSet
 import it.federicoraponi.yatzo.designsystem.GOLDEN_AVATAR
+import it.federicoraponi.yatzo.designsystem.Medal
 import it.federicoraponi.yatzo.designsystem.Palette
 import it.federicoraponi.yatzo.designsystem.Treasure
 import it.federicoraponi.yatzo.lobby.Award
@@ -34,6 +35,8 @@ interface Strings {
     val contestHint: String
     val contestLimit: String
     val noLimit: String
+    val noRules: String
+    fun contestsEach(limit: Int): String
     val whereToScore: String
     val whereToScoreThese: String
     val digitalGame: String
@@ -58,7 +61,6 @@ interface Strings {
     val adminPage: String
     val lobbyClosed: String
     val guide: String
-    val shortGuide: String
     val guideTurn: String
     val upperGuide: String
     val upperBonusGuide: String
@@ -273,7 +275,7 @@ interface Strings {
     val code: String
     val signIn: String
     val changeEmail: String
-    val signedInHint: String
+    val accountActions: String
     val passkeyHint: String
     val addPasskey: String
     val removePasskey: String
@@ -344,6 +346,37 @@ interface Strings {
     fun passkeyOf(date: String): String
     fun wonOf(players: Int): String
     fun winsInARow(wins: Int): String
+    fun cardOf(name: String): String
+    val allPlayers: String
+    val inThisGroup: String
+
+    val medals: String
+    val noMedals: String
+    val shownToOthers: String
+    val showMedal: String
+    val medalsToWin: String
+    val newMedals: String
+    val seeMedals: String
+    val medalsAlreadyHint: String
+    fun medalsAlready(count: Int): String
+    fun wonMedals(count: Int): String
+    fun medalCount(count: Int): String
+    fun valueOf(value: Int, goal: Int): String
+
+    /** From 1 to 3. */
+    fun level(level: Int): String
+    fun name(medal: Medal): String
+    fun nameAndLevel(medal: Medal, level: Int, levels: Int) = if (levels == 1) name(medal) else "${name(medal)}, ${level(level).lowercase()}"
+    fun about(medal: Medal): String
+
+    /** What a level asks for. */
+    fun goal(medal: Medal, count: Int): String
+
+    /** The same on its own, for who does not know the medal. */
+    fun feat(medal: Medal, goal: Int): String
+
+    /** At the end of the game. */
+    fun wonBy(medal: Medal, name: String, goal: Int): String
     fun placeOf(position: Int, players: Int): String
 
     fun name(category: Category): String
@@ -374,6 +407,8 @@ object ItalianStrings : Strings {
     override val contestHint = "Chi ha un dubbio può mettere in pausa il gioco e far controllare una giocata"
     override val contestLimit = "Quante a testa, in una partita"
     override val noLimit = "Infinite"
+    override val noRules = "Nessuna regola in più"
+    override fun contestsEach(limit: Int) = "Contestazioni: $limit"
     override val whereToScore = "Dove lo segno?"
     override val whereToScoreThese = "Dove li segni?"
     override val digitalGame = "Sfida digitale"
@@ -398,7 +433,6 @@ object ItalianStrings : Strings {
     override val adminPage = "Pagina admin"
     override val lobbyClosed = "Questa partita è stata chiusa."
     override val guide = "Come si segna"
-    override val shortGuide = "Guida"
     override val guideTurn = "Al tuo turno tiri i dadi fino a tre volte, tenendo ogni volta quelli che vuoi. Poi segni una casella. " +
         "Ogni casella si usa una volta sola: dopo 13 turni vince chi ha più punti."
     override val upperGuide = "Sono le caselle da Uno a Sei. Contano solo i dadi con quel numero, sommati tra loro."
@@ -706,7 +740,7 @@ object ItalianStrings : Strings {
     override val code = "Codice di 6 cifre"
     override val signIn = "Accedi"
     override val changeEmail = "Cambia email o richiedi un altro codice"
-    override val signedInHint = "Accesso effettuato"
+    override val accountActions = "Passkey, uscita ed eliminazione"
     override val passkeyHint = "Con una passkey accedi con l'impronta o il blocco schermo, senza aspettare l'email."
     override val addPasskey = "Crea una passkey"
     override val removePasskey = "Rimuovi"
@@ -784,6 +818,84 @@ object ItalianStrings : Strings {
     override fun passkeyOf(date: String) = "Passkey del $date"
     override fun wonOf(players: Int) = "Vittoria tra $players giocatori"
     override fun winsInARow(wins: Int) = "$wins vittorie di fila"
+    override fun cardOf(name: String) = "Scheda di $name"
+    override val allPlayers = "Tutti i giocatori"
+    override val inThisGroup = "In questo gruppo"
+
+    override val medals = "Medaglie"
+    override val noMedals = "Si vincono nelle partite in lobby con almeno un altro giocatore che ha un account."
+    override val shownToOthers = "In mostra per gli altri"
+    override val showMedal = "Mettila in mostra"
+    override val medalsToWin = "Da vincere"
+    override val newMedals = "Nuove medaglie"
+    override val seeMedals = "Vedi le medaglie"
+    override val medalsAlreadyHint = "Le hai vinte con le partite già giocate. Le trovi nel tuo profilo."
+    override fun medalsAlready(count: Int) = if (count == 1) "Hai già una medaglia" else "Hai già $count medaglie"
+    override fun wonMedals(count: Int) = "Vinte, $count"
+    override fun medalCount(count: Int) = if (count == 1) "1 medaglia" else "$count medaglie"
+    override fun valueOf(value: Int, goal: Int) = "$value di $goal"
+    override fun level(level: Int) = when (level) {
+        1 -> "Bronzo"
+        2 -> "Argento"
+        else -> "Oro"
+    }
+    override fun name(medal: Medal) = when (medal) {
+        Medal.Winner -> "Vincente"
+        Medal.Regular -> "Habitué"
+        Medal.Streak -> "In serie"
+        Medal.Yahtzee -> "Yahtzee!"
+        Medal.Score -> "Punteggio alto"
+        Medal.Bonus -> "Bonus di ferro"
+        Medal.Nemesis -> "Nemesi"
+        Medal.Group -> "Anima del gruppo"
+        Medal.Comeback -> "Rimonta"
+        Medal.PhotoFinish -> "Fotofinish"
+        Medal.Zeros -> "Collezionista di zeri"
+    }
+    override fun about(medal: Medal) = when (medal) {
+        Medal.Winner -> "Partite vinte in lobby"
+        Medal.Regular -> "Partite giocate in lobby"
+        Medal.Streak -> "Vittorie di fila"
+        Medal.Yahtzee -> "Yahtzee fatti in tutto"
+        Medal.Score -> "Il punteggio migliore in una partita"
+        Medal.Bonus -> "Bonus alto in più partite di fila"
+        Medal.Nemesis -> "Volte che hai battuto la stessa persona"
+        Medal.Group -> "Partite giocate con lo stesso gruppo"
+        Medal.Comeback -> "Vincere dopo essere stati ultimi a metà partita"
+        Medal.PhotoFinish -> "Vincere di un solo punto"
+        Medal.Zeros -> "Cinque zeri nella stessa partita"
+    }
+    override fun goal(medal: Medal, count: Int) = when (medal) {
+        Medal.Winner -> if (count == 1) "1 vittoria" else "$count vittorie"
+        Medal.Regular, Medal.Group -> "$count partite"
+        Medal.Streak -> "$count vittorie di fila"
+        Medal.Yahtzee -> "$count Yahtzee"
+        Medal.Score -> "$count punti"
+        Medal.Bonus -> "$count partite di fila"
+        Medal.Nemesis -> "$count volte"
+        else -> about(medal)
+    }
+    override fun feat(medal: Medal, goal: Int) = when (medal) {
+        Medal.Regular -> "$goal partite giocate"
+        Medal.Score -> "$goal punti in una partita"
+        Medal.Bonus -> "Bonus alto in $goal partite di fila"
+        Medal.Nemesis -> "$goal vittorie sulla stessa persona"
+        Medal.Group -> "$goal partite con lo stesso gruppo"
+        else -> goal(medal, goal)
+    }
+    override fun wonBy(medal: Medal, name: String, goal: Int) = when (medal) {
+        Medal.Winner -> if (goal == 1) "La prima vittoria di $name" else "$name ha vinto $goal partite"
+        Medal.Regular -> "$name ha giocato $goal partite"
+        Medal.Streak -> "$name ha vinto $goal partite di fila"
+        Medal.Yahtzee -> if (goal == 1) "Il primo Yahtzee di $name" else "$name ha fatto $goal Yahtzee"
+        Medal.Score -> "Almeno $goal punti per $name"
+        Medal.Bonus -> "Bonus alto per $name in $goal partite di fila"
+        Medal.Nemesis -> "$name ha battuto $goal volte la stessa persona"
+        Medal.Group -> "$name ha giocato $goal partite con il gruppo"
+        Medal.Comeback -> "A metà partita $name era all'ultimo posto"
+        Medal.PhotoFinish -> "$name ha vinto di un solo punto"
+        Medal.Zeros -> "$name ha segnato almeno cinque zeri"
+    }
     override fun placeOf(position: Int, players: Int) = "$position° su $players"
 
     override fun name(category: Category) = when (category) {
@@ -838,6 +950,8 @@ object EnglishStrings : Strings {
     override val contestHint = "Anyone in doubt can pause the game and have a move checked"
     override val contestLimit = "How many each, in a game"
     override val noLimit = "No limit"
+    override val noRules = "No extra rules"
+    override fun contestsEach(limit: Int) = "Contests: $limit"
     override val whereToScore = "Where do I score it?"
     override val whereToScoreThese = "Where do you score them?"
     override val digitalGame = "Digital game"
@@ -862,7 +976,6 @@ object EnglishStrings : Strings {
     override val adminPage = "Admin page"
     override val lobbyClosed = "This game has been closed."
     override val guide = "How to score"
-    override val shortGuide = "Guide"
     override val guideTurn = "On your turn you roll the dice up to three times, keeping the ones you like. Then you score one box. " +
         "Each box is used only once: after 13 turns the highest total wins."
     override val upperGuide = "These are the boxes from Ones to Sixes. Only the dice with that number count, added together."
@@ -1168,7 +1281,7 @@ object EnglishStrings : Strings {
     override val code = "6-digit code"
     override val signIn = "Sign in"
     override val changeEmail = "Change email or ask for another code"
-    override val signedInHint = "Signed in"
+    override val accountActions = "Passkeys, sign out and deletion"
     override val passkeyHint = "With a passkey you sign in with your fingerprint or screen lock, without waiting for the email."
     override val addPasskey = "Create a passkey"
     override val removePasskey = "Remove"
@@ -1246,6 +1359,84 @@ object EnglishStrings : Strings {
     override fun passkeyOf(date: String) = "Passkey from $date"
     override fun wonOf(players: Int) = "Won among $players players"
     override fun winsInARow(wins: Int) = "$wins wins in a row"
+    override fun cardOf(name: String) = "$name's card"
+    override val allPlayers = "All players"
+    override val inThisGroup = "In this group"
+
+    override val medals = "Medals"
+    override val noMedals = "You win them in lobby games with at least one other player who has an account."
+    override val shownToOthers = "Shown to the others"
+    override val showMedal = "Show this one"
+    override val medalsToWin = "Still to win"
+    override val newMedals = "New medals"
+    override val seeMedals = "See the medals"
+    override val medalsAlreadyHint = "You won them with the games you have already played. They are in your profile."
+    override fun medalsAlready(count: Int) = if (count == 1) "You already have a medal" else "You already have $count medals"
+    override fun wonMedals(count: Int) = "Won, $count"
+    override fun medalCount(count: Int) = if (count == 1) "1 medal" else "$count medals"
+    override fun valueOf(value: Int, goal: Int) = "$value of $goal"
+    override fun level(level: Int) = when (level) {
+        1 -> "Bronze"
+        2 -> "Silver"
+        else -> "Gold"
+    }
+    override fun name(medal: Medal) = when (medal) {
+        Medal.Winner -> "Winner"
+        Medal.Regular -> "Regular"
+        Medal.Streak -> "On a streak"
+        Medal.Yahtzee -> "Yahtzee!"
+        Medal.Score -> "High score"
+        Medal.Bonus -> "Iron bonus"
+        Medal.Nemesis -> "Nemesis"
+        Medal.Group -> "Soul of the group"
+        Medal.Comeback -> "Comeback"
+        Medal.PhotoFinish -> "Photo finish"
+        Medal.Zeros -> "Zero collector"
+    }
+    override fun about(medal: Medal) = when (medal) {
+        Medal.Winner -> "Lobby games won"
+        Medal.Regular -> "Lobby games played"
+        Medal.Streak -> "Wins in a row"
+        Medal.Yahtzee -> "Yahtzees rolled in all games"
+        Medal.Score -> "The best score in one game"
+        Medal.Bonus -> "Upper bonus in several games in a row"
+        Medal.Nemesis -> "Times you have beaten the same person"
+        Medal.Group -> "Games played with the same group"
+        Medal.Comeback -> "Win after being last halfway through"
+        Medal.PhotoFinish -> "Win by a single point"
+        Medal.Zeros -> "Five zeros in the same game"
+    }
+    override fun goal(medal: Medal, count: Int) = when (medal) {
+        Medal.Winner -> if (count == 1) "1 win" else "$count wins"
+        Medal.Regular, Medal.Group -> "$count games"
+        Medal.Streak -> "$count wins in a row"
+        Medal.Yahtzee -> if (count == 1) "1 Yahtzee" else "$count Yahtzees"
+        Medal.Score -> "$count points"
+        Medal.Bonus -> "$count games in a row"
+        Medal.Nemesis -> "$count times"
+        else -> about(medal)
+    }
+    override fun feat(medal: Medal, goal: Int) = when (medal) {
+        Medal.Regular -> "$goal games played"
+        Medal.Score -> "$goal points in one game"
+        Medal.Bonus -> "Upper bonus in $goal games in a row"
+        Medal.Nemesis -> "$goal wins over the same person"
+        Medal.Group -> "$goal games with the same group"
+        else -> goal(medal, goal)
+    }
+    override fun wonBy(medal: Medal, name: String, goal: Int) = when (medal) {
+        Medal.Winner -> if (goal == 1) "The first win for $name" else "$name has won $goal games"
+        Medal.Regular -> "$name has played $goal games"
+        Medal.Streak -> "$name has won $goal games in a row"
+        Medal.Yahtzee -> if (goal == 1) "The first Yahtzee for $name" else "$name has rolled $goal Yahtzees"
+        Medal.Score -> "$name scored at least $goal points"
+        Medal.Bonus -> "Upper bonus for $name in $goal games in a row"
+        Medal.Nemesis -> "$name has beaten the same person $goal times"
+        Medal.Group -> "$name has played $goal games with the group"
+        Medal.Comeback -> "$name was last halfway through"
+        Medal.PhotoFinish -> "$name won by a single point"
+        Medal.Zeros -> "$name scored at least five zeros"
+    }
     override fun placeOf(position: Int, players: Int) = "Place $position of $players"
 
     override fun name(category: Category) = when (category) {

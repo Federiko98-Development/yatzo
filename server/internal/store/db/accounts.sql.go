@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Federiko98-Development/yatzo/server/internal/game"
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
@@ -160,7 +161,7 @@ WITH played AS (
     WHERE phase = 'revealed' AND p ->> 'user' IS NOT NULL AND p -> 'removed' IS NULL
     GROUP BY 1
 )
-SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen, users.dice_sets, users.quit_at,
+SELECT users.id, users.email, users.name, users.avatar, users.language, users.dice, users.golden, users.created_at, users.premium, users.last_seen, users.dice_sets, users.quit_at, users.medals, users.medal,
        (SELECT count(*) FROM passkeys WHERE passkeys.user_id = users.id) AS passkeys,
        (SELECT count(*) FROM solo_games WHERE solo_games.user_id = users.id) AS solo_games,
        coalesce(played.games, 0)::bigint AS lobby_games
@@ -197,6 +198,8 @@ func (q *Queries) Players(ctx context.Context) ([]PlayersRow, error) {
 			&i.User.LastSeen,
 			&i.User.DiceSets,
 			&i.User.QuitAt,
+			&i.User.Medals,
+			&i.User.Medal,
 			&i.Passkeys,
 			&i.SoloGames,
 			&i.LobbyGames,
@@ -209,6 +212,20 @@ func (q *Queries) Players(ctx context.Context) ([]PlayersRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveMedals = `-- name: SaveMedals :exec
+UPDATE users SET medals = $2 WHERE id = $1
+`
+
+type SaveMedalsParams struct {
+	ID     string
+	Medals game.Medals
+}
+
+func (q *Queries) SaveMedals(ctx context.Context, arg SaveMedalsParams) error {
+	_, err := q.db.Exec(ctx, saveMedals, arg.ID, arg.Medals)
+	return err
 }
 
 const savePasskey = `-- name: SavePasskey :execrows
@@ -238,7 +255,7 @@ func (q *Queries) SavePasskey(ctx context.Context, arg SavePasskeyParams) (int64
 }
 
 const saveUser = `-- name: SaveUser :exec
-UPDATE users SET name = $2, avatar = $3, language = $4, dice = $5, golden = $6, premium = $7, dice_sets = $8 WHERE id = $1
+UPDATE users SET name = $2, avatar = $3, language = $4, dice = $5, golden = $6, premium = $7, dice_sets = $8, medal = $9 WHERE id = $1
 `
 
 type SaveUserParams struct {
@@ -250,6 +267,7 @@ type SaveUserParams struct {
 	Golden   bool
 	Premium  bool
 	DiceSets int
+	Medal    string
 }
 
 func (q *Queries) SaveUser(ctx context.Context, arg SaveUserParams) error {
@@ -262,6 +280,7 @@ func (q *Queries) SaveUser(ctx context.Context, arg SaveUserParams) error {
 		arg.Golden,
 		arg.Premium,
 		arg.DiceSets,
+		arg.Medal,
 	)
 	return err
 }
@@ -307,7 +326,7 @@ func (q *Queries) SoloGames(ctx context.Context, userID string) ([]SoloGame, err
 }
 
 const user = `-- name: User :one
-SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets, quit_at FROM users WHERE id = $1
+SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets, quit_at, medals, medal FROM users WHERE id = $1
 `
 
 func (q *Queries) User(ctx context.Context, id string) (User, error) {
@@ -326,12 +345,14 @@ func (q *Queries) User(ctx context.Context, id string) (User, error) {
 		&i.LastSeen,
 		&i.DiceSets,
 		&i.QuitAt,
+		&i.Medals,
+		&i.Medal,
 	)
 	return i, err
 }
 
 const userByEmail = `-- name: UserByEmail :one
-SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets, quit_at FROM users WHERE email = $1
+SELECT id, email, name, avatar, language, dice, golden, created_at, premium, last_seen, dice_sets, quit_at, medals, medal FROM users WHERE email = $1
 `
 
 func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
@@ -350,6 +371,8 @@ func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
 		&i.LastSeen,
 		&i.DiceSets,
 		&i.QuitAt,
+		&i.Medals,
+		&i.Medal,
 	)
 	return i, err
 }

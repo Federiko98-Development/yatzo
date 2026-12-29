@@ -7,14 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -37,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,16 +62,19 @@ import it.federicoraponi.yatzo.lobby.LobbyApi
 import it.federicoraponi.yatzo.lobby.LobbyPlayer
 import it.federicoraponi.yatzo.lobby.LobbyQr
 import it.federicoraponi.yatzo.lobby.LobbyView
+import it.federicoraponi.yatzo.medal.PlayerCard
 import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.ui.BigButton
+import it.federicoraponi.yatzo.ui.Confirm
 import it.federicoraponi.yatzo.ui.FullSheet
+import it.federicoraponi.yatzo.ui.GuideButton
 import it.federicoraponi.yatzo.ui.GuideSheet
+import it.federicoraponi.yatzo.ui.LobbyRules
 import it.federicoraponi.yatzo.ui.LocalStrings
-import it.federicoraponi.yatzo.ui.OptionSwitches
 import it.federicoraponi.yatzo.ui.Page
-import it.federicoraponi.yatzo.ui.SecretDice
+import it.federicoraponi.yatzo.ui.PlayerCardSheet
 import it.federicoraponi.yatzo.ui.SectionTitle
-import it.federicoraponi.yatzo.ui.rememberDice
+import it.federicoraponi.yatzo.ui.SmallTile
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -76,6 +84,7 @@ internal fun WaitingRoom(
     view: LobbyView,
     qr: LobbyQr?,
     settings: SettingsStore,
+    card: suspend (String) -> PlayerCard,
     send: (LobbyAction) -> Boolean,
     onBack: () -> Unit,
     onLeave: () -> Unit,
@@ -83,13 +92,14 @@ internal fun WaitingRoom(
     val strings = LocalStrings.current
     var adding by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf(false) }
-    var rolling by rememberSaveable { mutableStateOf(false) }
+    var opened by remember { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
     // The answers to a proposal are at the top.
     LaunchedEffect(view.proposal != null) { if (view.proposal != null) scroll.animateScrollTo(0) }
-    Page(strings.lobby(view.code), onBack, scroll) {
+    Page(strings.lobby(view.code), onBack, scroll, actions = { GuideButton { reading = true } }) {
         view.proposal?.let { ProposalNotice(it, send) }
-        if (view.host) StartButtons(view, send) else WaitingForHost(view)
+        if (view.host) StartButton(view, send) else WaitingForHost(view)
+        OrderAndDigital(view, send)
         Spacer(Modifier.height(12.dp))
         InviteCard(view.code, qr, open = view.host) { platform.share(it) }
 
@@ -113,7 +123,7 @@ internal fun WaitingRoom(
         ) { id, index ->
             // A player who has just left can still be in the old order for a frame.
             val player = view.player(id) ?: return@PlayerOrder
-            PlayerItem(view, player, index, view.players.size, handle = sortable) {
+            PlayerItem(view, player, index, view.players.size, { opened = player.id }, handle = sortable) {
                 if (view.host || player.mine) {
                     IconButton({ send(LobbyAction("player.remove", player = player.id)) }) {
                         Icon(YatzoIcons.Close, strings.remove(player.name))
@@ -128,29 +138,15 @@ internal fun WaitingRoom(
             TextButton({ adding = true }) { Text(strings.addPlayer) }
         }
 
-        SectionTitle(strings.rules)
-        OptionSwitches(view.options, enabled = view.host, lobby = true) {
+        LobbyRules(view.options, enabled = view.host) {
             if (send(LobbyAction("options.set", options = it))) settings.update { copy(lobbyRules = it) }
         }
-        Spacer(Modifier.height(8.dp))
-        BigButton(strings.guide, YatzoIcons.Help, main = false) { reading = true }
-        if (settings.value.hasDice) {
-            Spacer(Modifier.height(8.dp))
-            BigButton(strings.dice, YatzoIcons.Die, main = false) { rolling = true }
-        }
-
         Spacer(Modifier.height(16.dp))
         LeaveButton(onLeave, Modifier.align(Alignment.CenterHorizontally))
     }
 
+    opened?.let(view::player)?.let { PlayerSheet(it, card, { opened = null }) }
     if (reading) GuideSheet(view.options) { reading = false }
-    if (rolling) {
-        SecretDice(rememberDice(null), settings, home = true, footer = {
-            if (view.digitalReady && view.proposal == null) {
-                ProposeButton { if (send(LobbyAction("digital.propose"))) rolling = false }
-            }
-        }) { rolling = false }
-    }
     if (adding) {
         var name by remember { mutableStateOf("") }
         var avatar by remember { mutableIntStateOf(view.players.size) }
@@ -180,7 +176,7 @@ internal fun rememberQr(api: LobbyApi, code: String): LobbyQr? {
 }
 
 @Composable
-private fun StartButtons(view: LobbyView, send: (LobbyAction) -> Boolean) {
+private fun StartButton(view: LobbyView, send: (LobbyAction) -> Boolean) {
     val strings = LocalStrings.current
     val ready = view.players.size > 1
     BigButton(
@@ -190,9 +186,33 @@ private fun StartButtons(view: LobbyView, send: (LobbyAction) -> Boolean) {
     ) {
         send(LobbyAction("start"))
     }
-    if (ready) {
-        Spacer(Modifier.height(8.dp))
-        BigButton(strings.shuffle, YatzoIcons.Shuffle, main = false) { send(LobbyAction("order.shuffle")) }
+}
+
+/** The host can shuffle the order. Anyone can propose a digital game, only when everyone has the dice. */
+@Composable
+private fun OrderAndDigital(view: LobbyView, send: (LobbyAction) -> Boolean) {
+    val strings = LocalStrings.current
+    val shuffles = view.host && view.players.size > 1
+    val proposes = view.digitalReady && view.proposal == null
+    var asking by remember { mutableStateOf(false) }
+    fun shuffle() {
+        send(LobbyAction("order.shuffle"))
+    }
+    if (shuffles || proposes) Spacer(Modifier.height(8.dp))
+    if (shuffles && proposes) {
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+            val tonal = ButtonDefaults.filledTonalButtonColors()
+            val half = Modifier.weight(1f).fillMaxHeight()
+            SmallTile(strings.shuffle, YatzoIcons.Shuffle, tonal, half, ::shuffle)
+            SmallTile(strings.digitalGame, YatzoIcons.Trophy, tonal, half) { asking = true }
+        }
+    } else if (shuffles) {
+        BigButton(strings.shuffle, YatzoIcons.Shuffle, main = false, onClick = ::shuffle)
+    } else if (proposes) {
+        BigButton(strings.digitalGame, YatzoIcons.Trophy, main = false) { asking = true }
+    }
+    if (asking && proposes) {
+        Confirm(strings.digitalAbout, strings.propose, { asking = false }) { send(LobbyAction("digital.propose")) }
     }
 }
 
@@ -276,7 +296,16 @@ internal fun QrCode(rows: List<String>, description: String) {
     }
 }
 
-/** A player in a list, with optional buttons at the end. */
+/** The card of a player of the lobby. */
+@Composable
+internal fun PlayerSheet(
+    player: LobbyPlayer,
+    card: suspend (String) -> PlayerCard,
+    onDismiss: () -> Unit,
+    more: @Composable ColumnScope.() -> Unit = {},
+) = PlayerCardSheet(player.name, player.avatar, player.crown, { card(player.id) }, onDismiss, more)
+
+/** A player in a list, with optional buttons at the end. A tap opens the card of who has an account. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PlayerItem(
@@ -284,6 +313,7 @@ internal fun PlayerItem(
     player: LobbyPlayer,
     index: Int,
     count: Int,
+    onOpen: () -> Unit,
     handle: Boolean = false,
     actions: @Composable () -> Unit,
 ) {
@@ -294,8 +324,12 @@ internal fun PlayerItem(
         strings.winsInARow(player.streak).takeIf { player.streak >= MIN_STREAK },
         strings.offline.takeIf { !player.online },
     )
+    val shapes = ListItemDefaults.segmentedShapes(index, count)
     SegmentedListItem(
-        shapes = ListItemDefaults.segmentedShapes(index, count),
+        modifier = if (!player.card) Modifier else {
+            Modifier.clip(shapes.shape).clickable(onClickLabel = strings.cardOf(player.name), role = Role.Button, onClick = onOpen)
+        },
+        shapes = shapes,
         verticalAlignment = Alignment.CenterVertically,
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
         leadingContent = {

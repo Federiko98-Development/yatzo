@@ -65,4 +65,6 @@ type User struct {
 	LastSeen  *time.Time
 	DiceSets  int
 	QuitAt    *time.Time
+	Medals    game.Medals
+	Medal     string
 }

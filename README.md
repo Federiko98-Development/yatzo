@@ -23,6 +23,7 @@ A scorekeeper for Yahtzee nights, for Android and the web. You roll real dice on
 - **Verdicts:** after the ranking, up to three sharp remarks on how the game went: who collapsed, who came back, who missed the bonus by a point.
 - **After the game:** a chart of who was ahead, the ranking as a picture to share, the rematch, history and statistics.
 - **Groups:** bring together the people you usually play with. The ranking, the head-to-heads and the records fill up by themselves, past games included, and the others see when someone opens a lobby. It needs an account.
+- **Medals:** won by playing with friends, from bronze to gold, past games included. They have their own shelf in the profile, and the others see your favourite one on your player card. It needs an account.
 - **Help when you need it:** a guide to every box, and an answer to *where do I score these dice?* The host can turn the second one off.
 - **Optional account:** confirm your email once, then sign in with a passkey to find your games on every device. There are no passwords.
 

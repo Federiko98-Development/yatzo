@@ -74,7 +74,7 @@ internal fun TreasureDie(treasure: Treasure, index: Int, face: Int, size: Dp, mo
     Box(modifier.size(size)) {
         TreasurePlate(treasure, index, avatar = false, time) {
             val side = size.toPx()
-            val pip = Textures.of(treasure, PIPS_ONLY, false, side.toInt(), PIP_ROOM) { pip(treasure, Offset(PIP_ROOM / 2, PIP_ROOM / 2)) }
+            val pip = Textures.of(listOf(treasure, PIPS_ONLY), side.toInt(), PIP_ROOM) { pip(treasure, Offset(PIP_ROOM / 2, PIP_ROOM / 2)) }
             for (seat in seats[face - 1]) {
                 drawImage(pip, Offset(0.293f + seat % 3 * 0.207f, 0.293f + seat / 3 * 0.207f) * side - Offset(pip.width / 2f, pip.height / 2f))
             }
@@ -100,7 +100,7 @@ internal fun TreasureAvatar(treasure: Treasure, size: Dp, lively: Boolean, modif
 
 /** Milliseconds, moving for a while after each new [cue]. Null, or animations turned off on the device: still. */
 @Composable
-private fun rememberTime(cue: Any?, forever: Boolean = false): FloatState {
+internal fun rememberTime(cue: Any?, forever: Boolean = false): FloatState {
     val time = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(cue) {
         if (cue == null || coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
@@ -123,12 +123,12 @@ private fun BoxScope.TreasurePlate(treasure: Treasure, piece: Int, avatar: Boole
     Canvas(Modifier.matchParentSize()) {
         val side = size.minDimension
         if (side < 1f) return@Canvas
-        drawImage(Textures.of(treasure, piece, avatar, side.toInt()) { plate(treasure, edge, face, piece) })
+        drawImage(Textures.of(listOf(treasure, piece, avatar), side.toInt()) { plate(treasure, edge, face, piece) })
         val now = time.floatValue
         // Only simple brushes from here on, at every frame: a radial one with four colors crashes the graphics of the Android emulator.
         if (treasure == Treasure.Electric) {
             scale(side, side, Offset.Zero) { bolts(piece, avatar, now) }
-            drawImage(Textures.of(treasure, FRAME, avatar, side.toInt()) { frame(treasure, edge, face) })
+            drawImage(Textures.of(listOf(treasure, FRAME, avatar), side.toInt()) { frame(treasure, edge, face) })
         }
         scale(side, side, Offset.Zero) {
             if (treasure == Treasure.Lava) {
@@ -137,15 +137,17 @@ private fun BoxScope.TreasurePlate(treasure: Treasure, piece: Int, avatar: Boole
             }
         }
         marks()
-        scale(side, side, Offset.Zero) {
-            val x = -0.6f + 3.8f * (now % CROSSING / CROSSING)
-            if (x > -0.4f && x < 1.1f) {
-                val light = Color.White.copy(alpha = treasure.sheen)
-                val none = Color.White.copy(alpha = 0f)
-                drawPath(edge, Brush.linearGradient(listOf(none, light, none), Offset(x, 0f), Offset(x + 0.32f, 0.16f)))
-            }
-        }
+        scale(side, side, Offset.Zero) { sheen(edge, now, treasure.sheen) }
     }
+}
+
+/** The light that crosses a shape one unit wide, when it is over it. */
+internal fun DrawScope.sheen(edge: Path, now: Float, strength: Float) {
+    val x = -0.6f + 3.8f * (now % CROSSING / CROSSING)
+    if (x <= -0.4f || x >= 1.1f) return
+    val light = Color.White.copy(alpha = strength)
+    val none = Color.White.copy(alpha = 0f)
+    drawPath(edge, Brush.linearGradient(listOf(none, light, none), Offset(x, 0f), Offset(x + 0.32f, 0.16f)))
 }
 
 /** In place of the number of a piece, in [Textures]. */
@@ -153,12 +155,12 @@ private const val FRAME = -1
 private const val PIPS_ONLY = -2
 
 /** Drawn once for each size: they are made of hundreds of pieces. The oldest ones make room for the others. */
-private object Textures {
-    private const val MOST = 60
+internal object Textures {
+    private const val MOST = 90
     private val kept = LinkedHashMap<List<Any>, ImageBitmap>()
 
-    fun of(treasure: Treasure, piece: Int, avatar: Boolean, side: Int, part: Float = 1f, draw: DrawScope.() -> Unit): ImageBitmap {
-        val key = listOf(treasure, piece, avatar, side)
+    fun of(what: List<Any>, side: Int, part: Float = 1f, draw: DrawScope.() -> Unit): ImageBitmap {
+        val key = what + side
         val image = kept.remove(key) ?: ceil(side * part).toInt().let { texture(it, it, side.toFloat(), draw) }
         kept[key] = image
         if (kept.size > MOST) kept.remove(kept.keys.first())

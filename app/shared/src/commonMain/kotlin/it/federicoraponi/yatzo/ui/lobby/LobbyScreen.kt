@@ -89,6 +89,8 @@ fun LobbyScreen(
         onLeft()
     }
 
+    suspend fun card(player: String) = api.card(code, player)
+
     Box(Modifier.fillMaxSize().keepScreenOn()) {
         val view = client.view
         val refusal = client.refusal
@@ -111,8 +113,8 @@ fun LobbyScreen(
                 else RevealScreen(platform, view, !request.running, ::rematch, ::leave)
             }
             board -> Board(view, qr, onBack)
-            view.phase == Phase.Waiting -> WaitingRoom(platform, view, qr, settings, client::send, onBack, ::leave)
-            else -> LobbyGame(view, client.connected, settings, client::send, onBack, ::leave)
+            view.phase == Phase.Waiting -> WaitingRoom(platform, view, qr, settings, ::card, client::send, onBack, ::leave)
+            else -> LobbyGame(view, client.connected, settings, ::card, client::send, onBack, ::leave)
         }
 
         AnimatedVisibility(

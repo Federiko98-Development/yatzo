@@ -38,6 +38,13 @@ type Hub struct {
 	// PrizesOf gives what an account has won. Nil: nobody has an account.
 	PrizesOf func(ctx context.Context, user string) int
 
+	// Medals keeps the medals of the accounts. Nil: nobody has an account.
+	Medals interface {
+		// Medals also gives the kind chosen to be shown.
+		Medals(ctx context.Context, user string) (game.Medals, string, error)
+		SaveMedals(ctx context.Context, user string, medals game.Medals) error
+	}
+
 	// InGroup tells who may open a lobby for a group. Nil: there are no groups.
 	InGroup func(ctx context.Context, user, group string) (bool, error)
 

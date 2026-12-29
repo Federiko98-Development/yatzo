@@ -103,6 +103,20 @@ func (h *Hub) Register(r gin.IRouter, publicURL string, userOf func(*http.Reques
 		}
 		c.JSON(http.StatusOK, gin.H{"code": r.code})
 	}))
+	byCode.GET("/players/:player", with(func(c *gin.Context, r *room, member string) {
+		r.mu.Lock()
+		user := ""
+		if r.state.IsMember(member) {
+			user = r.state.UserOf(c.Param("player"))
+		}
+		r.mu.Unlock()
+		card, err := h.Card(c.Request.Context(), user)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, card)
+	}))
 	byCode.POST("/rematch", with(func(c *gin.Context, r *room, member string) {
 		if !creations.Of(c.ClientIP()).Allow() {
 			httputil.Refuse(c, http.StatusTooManyRequests, "too_many_requests")

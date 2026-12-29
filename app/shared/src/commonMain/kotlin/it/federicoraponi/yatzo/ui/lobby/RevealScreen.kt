@@ -39,6 +39,7 @@ import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.Contests
 import it.federicoraponi.yatzo.ui.FullSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
+import it.federicoraponi.yatzo.ui.NewMedals
 import it.federicoraponi.yatzo.ui.Page
 import it.federicoraponi.yatzo.ui.Place
 import it.federicoraponi.yatzo.ui.ProgressChart
@@ -106,6 +107,7 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
         }
         if (complete) {
             Awards(awards)
+            NewMedals(view)
             Spacer(Modifier.height(8.dp))
             BigButton(strings.shareRanking, YatzoIcons.Share, main = false) { sharing = true }
             ProgressChart(view, view.mine.singleOrNull()?.id ?: ranked.firstOrNull()?.player?.id)

@@ -17,6 +17,8 @@ sql:
             go_type: int
           - column: users.dice_sets
             go_type: int
+          - column: users.medals
+            go_type: github.com/Federiko98-Development/yatzo/server/internal/game.Medals
           - column: users.last_seen
             go_type:
               import: time

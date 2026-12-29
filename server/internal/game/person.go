@@ -20,6 +20,14 @@ func (l *Lobby) PlayerOf(user, member string) *Player {
 	return &l.Players[i]
 }
 
+// UserOf gives the account of a player, or "".
+func (l *Lobby) UserOf(id string) string {
+	if p := l.player(id); p != nil {
+		return p.User
+	}
+	return ""
+}
+
 // Claim links the player of a device to an account, once per lobby and device.
 // Admins get a crown.
 func (l *Lobby) Claim(user, member string, admin bool) bool {

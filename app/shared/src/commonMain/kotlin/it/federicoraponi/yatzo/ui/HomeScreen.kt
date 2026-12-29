@@ -141,7 +141,6 @@ fun HomeScreen(
                     // Someone of a group is waiting for the others.
                     val groups = if (gathering) ButtonDefaults.buttonColors(colors.tertiaryContainer, colors.onTertiaryContainer) else plain
                     SmallTile(if (gathering) strings.gatheringTile else strings.groups, YatzoIcons.Group, groups, small, onGroups)
-                    SmallTile(strings.shortGuide, YatzoIcons.Help, plain, small, onGuide)
                     if (settings.value.hasDice) SmallTile(strings.dice, YatzoIcons.Die, plain, small) { freeDice = true }
                 }
             }
@@ -157,7 +156,8 @@ fun HomeScreen(
                 FilledTonalIconButton(onProfile) { Icon(YatzoIcons.Person, strings.profile) }
             }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+        Row(Modifier.align(Alignment.TopEnd).padding(12.dp), Arrangement.spacedBy(4.dp)) {
+            FilledTonalIconButton(onGuide) { Icon(YatzoIcons.Help, strings.guide) }
             FilledTonalIconButton(onSettings) { Icon(YatzoIcons.Settings, strings.settings) }
         }
     }
@@ -205,10 +205,10 @@ private fun WideTile(text: String, icon: ImageVector, colors: ButtonColors, onCl
     }
 }
 
-/** For the pages next to the game. */
+/** Icon over a short label, to put a few side by side. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SmallTile(text: String, icon: ImageVector, colors: ButtonColors, modifier: Modifier, onClick: () -> Unit) {
+internal fun SmallTile(text: String, icon: ImageVector, colors: ButtonColors, modifier: Modifier, onClick: () -> Unit) {
     Button(onClick, tileShapes(), modifier.heightIn(min = 72.dp), colors = colors, contentPadding = PaddingValues(8.dp, 12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, Modifier.size(24.dp))

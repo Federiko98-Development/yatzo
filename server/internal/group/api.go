@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 
@@ -25,6 +26,7 @@ func (s *Service) Register(r gin.IRouter) {
 	r.POST("/join", s.accounts.Signed(s.joinGroup))
 	r.GET("/invite/:invite", s.preview)
 	r.GET("/:id", s.accounts.Signed(s.detail))
+	r.GET("/:id/members/:user", s.accounts.Signed(s.card))
 	r.PATCH("/:id", s.accounts.Signed(s.renameGroup))
 	r.DELETE("/:id/members/:user", s.accounts.Signed(s.removeMember))
 }
@@ -98,6 +100,24 @@ func (s *Service) list(c *gin.Context, user account.User) {
 		list[i] = summary{g.ID, g.Name, s.people(members, user.ID), lobby}
 	}
 	c.JSON(http.StatusOK, list)
+}
+
+func (s *Service) card(c *gin.Context, user account.User) {
+	ctx := c.Request.Context()
+	_, members, err := s.open(ctx, user.ID, c.Param("id"))
+	if err == nil && !slices.ContainsFunc(members, func(m account.User) bool { return m.ID == c.Param("user") }) {
+		err = ErrNotFound
+	}
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	card, err := s.accounts.Card(ctx, c.Param("user"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, card)
 }
 
 type detail struct {

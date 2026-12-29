@@ -1,6 +1,7 @@
 package it.federicoraponi.yatzo.lobby
 
 import it.federicoraponi.yatzo.designsystem.DiceSet
+import it.federicoraponi.yatzo.medal.NewMedal
 import it.federicoraponi.yatzo.rules.Category
 import it.federicoraponi.yatzo.rules.GameOptions
 import it.federicoraponi.yatzo.rules.Move
@@ -42,6 +43,8 @@ data class LobbyView(
     val proposal: Proposal? = null,
     /** The dice of the current turn of a digital game. */
     val table: Table? = null,
+    /** Won by anyone with this game, once it is over. */
+    val medals: List<NewMedal> = emptyList(),
 ) {
     val currentPlayer get() = players.find { it.id == current }
 
@@ -77,6 +80,8 @@ data class LobbyPlayer(
     val crown: Boolean = false,
     /** Games won in a row. Guests have none. */
     val streak: Int = 0,
+    /** The person has an account, and a card to open. */
+    val card: Boolean = false,
     /** Null until the reveal, unless the player is on this device. */
     val sheet: List<Move>? = null,
 )
