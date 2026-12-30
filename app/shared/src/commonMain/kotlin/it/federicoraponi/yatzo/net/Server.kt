@@ -34,7 +34,7 @@ internal val apiJson = Json {
  * Requests to our server. The browser keeps the session cookie by itself, out
  * of reach of the page; on Android it is saved in [secrets].
  */
-class Server(internal val baseUrl: String, store: LocalStore, private val secrets: LocalStore) {
+class Server(internal val baseUrl: String, store: LocalStore, private val secrets: LocalStore, private val freshness: Freshness) {
     private val http = HttpClient { install(WebSockets) }
 
     /** Secret that identifies this device: whoever has it plays in its place. */
@@ -59,7 +59,10 @@ class Server(internal val baseUrl: String, store: LocalStore, private val secret
         } catch (e: Throwable) { // the web engines throw different types
             throw ApiException("network")
         }
-        if (status.isSuccess()) return text
+        if (status.isSuccess()) {
+            freshness.changed(touched(verb, path))
+            return text
+        }
         throw ApiException(runCatching { apiJson.decodeFromString<Refusal>(text).error }.getOrDefault("server_error"))
     }
 

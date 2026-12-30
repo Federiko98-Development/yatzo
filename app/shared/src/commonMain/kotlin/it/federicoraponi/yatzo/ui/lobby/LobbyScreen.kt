@@ -36,8 +36,10 @@ import it.federicoraponi.yatzo.lobby.LobbyApi
 import it.federicoraponi.yatzo.lobby.LobbyClient
 import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.Phase
+import it.federicoraponi.yatzo.net.Topic
 import it.federicoraponi.yatzo.ui.BackButton
 import it.federicoraponi.yatzo.ui.Confirm
+import it.federicoraponi.yatzo.ui.LocalFreshness
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.Request
 import kotlinx.coroutines.launch
@@ -69,6 +71,12 @@ fun LobbyScreen(
     val look = settings.value.activeDice.takeIf { settings.value.hasDice }
     LaunchedEffect(client, client.connected, look) {
         if (client.connected && look != null) client.send(LobbyAction("dice.found", dice = look))
+    }
+    // The results count for the record, the statistics, the medals and the groups. The new medals come just after.
+    val freshness = LocalFreshness.current
+    val phase = client.view?.phase
+    LaunchedEffect(client, phase, client.view?.medals) {
+        if (phase == Phase.Revealed) freshness.changed(Topic.entries) else if (phase != null) freshness.changed(setOf(Topic.Groups))
     }
     // It ends when someone refuses, or when the players change.
     var proposed by remember(client) { mutableStateOf(false) }

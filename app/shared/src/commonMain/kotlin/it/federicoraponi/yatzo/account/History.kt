@@ -10,11 +10,12 @@ import it.federicoraponi.yatzo.game.GuestGames
 import it.federicoraponi.yatzo.game.load
 import it.federicoraponi.yatzo.game.save
 import it.federicoraponi.yatzo.lobby.LobbyView
-import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.net.Server
 import it.federicoraponi.yatzo.net.apiJson
 import it.federicoraponi.yatzo.rules.Category
 import it.federicoraponi.yatzo.rules.Sheet
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 
 /** A finished game. Solo games have no [code] and no [results]. */
@@ -82,18 +83,24 @@ class History(private val server: Server, private val store: LocalStore, private
     /** Lobby games that the server knows. */
     val lobbyGames get() = remote.count { it.code != null }
 
-    suspend fun refresh() {
-        try {
-            update(apiJson.decodeFromString(server.call(HttpMethod.Get, "/games")))
-        } catch (_: ApiException) {
-            // the saved list is good enough
-        }
+    /** One at a time: an older answer must not replace a newer one. */
+    private val reading = Mutex()
+    private var owner = 0
+
+    suspend fun refresh() = reading.withLock {
+        val asked = owner
+        val list = apiJson.decodeFromString<List<PlayedGame>>(server.call(HttpMethod.Get, "/games"))
+        if (asked == owner) update(list)
     }
 
     /** Everyone's sheets of a lobby game. */
     suspend fun detail(code: String): LobbyView = apiJson.decodeFromString(server.call(HttpMethod.Get, "/games/$code"))
 
-    fun clear() = update(emptyList())
+    /** The games that come next are of someone else. */
+    fun clear() {
+        owner++
+        update(emptyList())
+    }
 
     private fun update(list: List<PlayedGame>) {
         remote = list

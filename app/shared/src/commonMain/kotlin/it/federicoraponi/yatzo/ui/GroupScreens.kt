@@ -40,9 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import it.federicoraponi.yatzo.Platform
 import it.federicoraponi.yatzo.designsystem.Avatar
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
@@ -55,25 +52,15 @@ import it.federicoraponi.yatzo.group.GroupStats
 import it.federicoraponi.yatzo.group.Groups
 import it.federicoraponi.yatzo.group.Person
 import it.federicoraponi.yatzo.medal.PlayerCard
+import it.federicoraponi.yatzo.net.Topic
 import it.federicoraponi.yatzo.ui.lobby.QrCode
-import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.launch
 
 private const val MAX_GROUP_NAME = 30
 
-/** While the page is in sight it stays up to date: someone may open a game. */
-@Composable
-private fun KeepFresh(vararg keys: Any?, refresh: suspend () -> Unit) {
-    val lifecycle = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycle, *keys) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                refresh()
-                delay(10_000)
-            }
-        }
-    }
-}
+/** Someone may open a game at any time. */
+private val OFTEN = 10.seconds
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -89,7 +76,7 @@ fun GroupsScreen(
     val creation = remember { Request() }
     val loading = remember { Request() }
     var creating by remember { mutableStateOf(false) }
-    if (signedIn) KeepFresh { loading.run { groups.refresh() } }
+    if (signedIn) KeepFresh(topics = setOf(Topic.Groups), every = OFTEN, onError = { loading.error = it }) { groups.refresh() }
 
     Page(strings.groups, onBack) {
         val list = groups.list
@@ -198,7 +185,7 @@ fun GroupScreen(
     var renaming by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf<String?>(null) }
-    KeepFresh(id) { loading.run { group = groups.open(id) } }
+    KeepFresh(id, topics = setOf(Topic.Groups, Topic.Games), every = OFTEN, onError = { loading.error = it }) { group = groups.open(id) }
 
     val shown = group
     Page(shown?.name ?: strings.groups, onBack) {
@@ -271,7 +258,7 @@ fun GroupScreen(
             onDismiss = { reading = null },
             onRemove = {
                 reading = null
-                remove(member.id) { scope.launch { loading.run { group = groups.open(id) } } }
+                remove(member.id) {}
             }.takeIf { shown.mine && !member.me },
         )
     }

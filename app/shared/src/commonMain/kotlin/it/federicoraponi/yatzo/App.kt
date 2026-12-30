@@ -25,8 +25,9 @@ import it.federicoraponi.yatzo.game.ThemeChoice
 import it.federicoraponi.yatzo.group.Groups
 import it.federicoraponi.yatzo.lobby.ActiveLobby
 import it.federicoraponi.yatzo.lobby.LobbyApi
-import it.federicoraponi.yatzo.net.ApiException
+import it.federicoraponi.yatzo.net.Freshness
 import it.federicoraponi.yatzo.net.Server
+import it.federicoraponi.yatzo.net.Topic
 import it.federicoraponi.yatzo.net.Updater
 import it.federicoraponi.yatzo.ui.Confirm
 import it.federicoraponi.yatzo.ui.EnglishStrings
@@ -38,6 +39,8 @@ import it.federicoraponi.yatzo.ui.HistoryScreen
 import it.federicoraponi.yatzo.ui.HomeScreen
 import it.federicoraponi.yatzo.ui.ItalianStrings
 import it.federicoraponi.yatzo.ui.JoinGroupScreen
+import it.federicoraponi.yatzo.ui.KeepFresh
+import it.federicoraponi.yatzo.ui.LocalFreshness
 import it.federicoraponi.yatzo.ui.LocalGridSheet
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.MedalsDialog
@@ -47,17 +50,22 @@ import it.federicoraponi.yatzo.ui.TreasureDialog
 import it.federicoraponi.yatzo.ui.lobby.CreateLobbyScreen
 import it.federicoraponi.yatzo.ui.lobby.JoinLobbyScreen
 import it.federicoraponi.yatzo.ui.lobby.LobbyScreen
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class Screen { Home, Game, CreateLobby, JoinLobby, Lobby, Settings, Profile, History, Guide, Groups, Group, JoinGroup }
+
+/** How often to look for what the others do. */
+private val OTHERS = 30.seconds
 
 @Composable
 fun App(platform: Platform) {
     val store = platform.store
     val settings = remember { SettingsStore(store) }
     val games = remember { GuestGames(store) }
-    val server = remember { Server(platform.baseUrl, store, platform.secrets) }
+    val freshness = remember { Freshness() }
+    val server = remember { Server(platform.baseUrl, store, platform.secrets, freshness) }
     val api = remember { LobbyApi(server) }
     val history = remember { History(server, store, games) }
     val account = remember { Account(server, platform.passkeys, store, settings, games, history) }
@@ -71,27 +79,30 @@ fun App(platform: Platform) {
     var groupInvite by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { updater.check() }
-    LaunchedEffect(Unit) { account.refresh() }
     val profile = account.profile
-    LaunchedEffect(profile, settings.value) {
+    KeepFresh(profile, settings.value, freshness = freshness) {
         delay(800) // while the name is being typed
         account.push()
     }
-    LaunchedEffect(profile?.email, account.settled, games.pending.size) {
-        account.sync()
-        history.refresh()
-    }
+    KeepFresh(profile?.email, account.settled, games.pending.size, freshness = freshness) { account.sync() }
 
-    LaunchedEffect(profile?.email, screen == Screen.Home) {
-        if (profile == null) groups.clear()
-        else if (screen == Screen.Home) {
-            try {
-                groups.refresh()
-            } catch (_: ApiException) {
-                // the page of the groups will tell
-            }
-        }
+    // The pages about the person start from the latest data, also when it changed elsewhere.
+    val personal = screen == Screen.Home || screen == Screen.Profile || screen == Screen.History
+    var visited by remember { mutableStateOf(screen) }
+    LaunchedEffect(screen) {
+        if (screen != visited && personal) freshness.changed(Topic.entries)
+        visited = screen
     }
+    // The lobby left open can end without this device.
+    val meanwhile = OTHERS.takeIf { personal && lobby.code != null }
+    KeepFresh(profile?.email, topics = setOf(Topic.Profile), every = meanwhile, freshness = freshness) { account.refresh() }
+    KeepFresh(profile?.email, topics = setOf(Topic.Games), every = meanwhile, freshness = freshness) { history.refresh() }
+    KeepFresh(
+        profile?.email,
+        topics = setOf(Topic.Groups),
+        every = OTHERS.takeIf { profile != null && screen == Screen.Home },
+        freshness = freshness,
+    ) { if (profile == null) groups.clear() else groups.refresh() }
     // Who had to sign in for an invite goes back to it.
     LaunchedEffect(profile != null, account.creatingPasskey) {
         if (profile != null && !account.creatingPasskey && groupInvite != null && screen == Screen.Profile) screen = Screen.JoinGroup
@@ -120,16 +131,15 @@ fun App(platform: Platform) {
         LanguageChoice.English -> EnglishStrings
     }
 
-    /** A game may have changed the streak on the home. */
-    fun refreshStreak() {
+    /** Who abandons a game loses the wins in a row, but the server must hear it first. */
+    fun afterLeaving() {
         scope.launch {
-            delay(1000) // who abandons the game must reach the server first
-            account.refresh()
+            delay(1000)
+            freshness.changed(Topic.entries)
         }
     }
 
     fun home() {
-        if (screen == Screen.Lobby) refreshStreak()
         lobby.close()
         games.archive()
         group = null
@@ -163,7 +173,7 @@ fun App(platform: Platform) {
         screen = Screen.Lobby
     }
 
-    CompositionLocalProvider(LocalStrings provides strings, LocalGridSheet provides settings.value.grid) {
+    CompositionLocalProvider(LocalStrings provides strings, LocalGridSheet provides settings.value.grid, LocalFreshness provides freshness) {
         YatzoTheme(dark, settings.value.activePalette) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 // One for each page on the way back: the browser needs a step for each.
@@ -211,7 +221,7 @@ fun App(platform: Platform) {
                                 platform, api, settings, code,
                                 onBack = ::home,
                                 onLeft = {
-                                    refreshStreak()
+                                    afterLeaving()
                                     lobby.forget()
                                     screen = Screen.Home
                                 },

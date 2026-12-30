@@ -52,7 +52,6 @@ fun HistoryScreen(platform: Platform, history: History, signedIn: Boolean, onPro
     val summary = remember(games) { stats(games) }
     var reading by remember { mutableStateOf<PlayedGame?>(null) }
     var shown by remember { mutableIntStateOf(PAGE) }
-    LaunchedEffect(Unit) { history.refresh() }
 
     Page(strings.history, onBack) {
         if (summary == null) {

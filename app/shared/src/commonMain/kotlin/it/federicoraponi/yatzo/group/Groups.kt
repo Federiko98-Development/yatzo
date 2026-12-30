@@ -8,6 +8,8 @@ import it.federicoraponi.yatzo.medal.PlayerCard
 import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.net.Server
 import it.federicoraponi.yatzo.net.apiJson
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -94,11 +96,17 @@ class Groups(private val server: Server) {
     /** Someone is opening a game. */
     val gathering get() = list.orEmpty().any { it.lobby != null }
 
-    suspend fun refresh() {
-        list = apiJson.decodeFromString<List<GroupSummary>>(call(HttpMethod.Get, ""))
+    private val reading = Mutex()
+    private var owner = 0
+
+    suspend fun refresh() = reading.withLock {
+        val asked = owner
+        val fresh = apiJson.decodeFromString<List<GroupSummary>>(call(HttpMethod.Get, ""))
+        if (asked == owner) list = fresh
     }
 
     fun clear() {
+        owner++
         list = null
     }
 

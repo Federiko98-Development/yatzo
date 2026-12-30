@@ -43,11 +43,13 @@ import it.federicoraponi.yatzo.lobby.Phase
 import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.ErrorText
+import it.federicoraponi.yatzo.ui.KeepFresh
 import it.federicoraponi.yatzo.ui.LobbyRules
 import it.federicoraponi.yatzo.ui.LocalStrings
 import it.federicoraponi.yatzo.ui.Page
 import it.federicoraponi.yatzo.ui.Request
 import it.federicoraponi.yatzo.ui.SectionTitle
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.launch
 
 private const val CODE_LENGTH = 6
@@ -132,6 +134,19 @@ fun JoinLobbyScreen(
         if (found.member) onEntered(found.code) else preview = found
     }
     LaunchedEffect(invite) { if (invite != null) search() }
+    // The others keep coming in, and the game may start.
+    if (preview != null) {
+        KeepFresh(code, every = 5.seconds) {
+            try {
+                val found = api.preview(code)
+                if (!found.member) preview = found
+            } catch (e: ApiException) {
+                if (e.code != "not_found") throw e
+                preview = null
+                request.error = e.code
+            }
+        }
+    }
 
     fun join(spectator: Boolean, boardName: String? = null) {
         if (boardName == null) settings.update { copy(name = name.trim(), avatar = avatar) }

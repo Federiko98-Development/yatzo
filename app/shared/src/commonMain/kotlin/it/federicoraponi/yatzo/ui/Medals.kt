@@ -25,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.medal.HeldMedal
 import it.federicoraponi.yatzo.medal.MedalProgress
 import it.federicoraponi.yatzo.medal.PlayerCard
+import it.federicoraponi.yatzo.net.Topic
 
 private const val COLUMNS = 3
 
@@ -256,7 +256,7 @@ internal fun ColumnScope.PlayerCardContent(name: String, avatar: Int, crown: Boo
     val colors = MaterialTheme.colorScheme
     val request = remember { Request() }
     var card by remember { mutableStateOf<PlayerCard?>(null) }
-    LaunchedEffect(Unit) { request.run { card = load() } }
+    KeepFresh(topics = Topic.entries.toSet(), onError = { request.error = it }) { card = load() }
     val shown = card
     val streak = shown?.streak ?: 0
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -19,6 +19,8 @@ import it.federicoraponi.yatzo.medal.MedalProgress
 import it.federicoraponi.yatzo.net.ApiException
 import it.federicoraponi.yatzo.net.Server
 import it.federicoraponi.yatzo.net.apiJson
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -80,7 +82,7 @@ class Account(
 
     /** Chooses the medal that the others see. */
     suspend fun showMedal(kind: String) =
-        receive(server.call(HttpMethod.Patch, "/me", apiJson.encodeToString(Showcase(kind))))
+        exchange { server.call(HttpMethod.Patch, "/me", apiJson.encodeToString(Showcase(kind))) }
 
     val adminUrl get() = "${server.baseUrl}/admin"
 
@@ -98,7 +100,7 @@ class Account(
      * person is signed in anyway.
      */
     suspend fun signIn(email: String, code: String, language: String) {
-        history.refresh() // while still a guest, to ask about the games of this device
+        readGames() // while still a guest, to ask about the games of this device
         enter(server.call(HttpMethod.Post, "/auth/verify", apiJson.encodeToString(Code(email.trim(), code, language))))
         creatingPasskey = true
         try {
@@ -110,15 +112,15 @@ class Account(
         }
     }
 
-    suspend fun signInWithPasskey() = enter(ceremony("login") { prompt.get(it).also { history.refresh() } })
+    suspend fun signInWithPasskey() = enter(ceremony("login") { prompt.get(it).also { readGames() } })
 
     suspend fun addPasskey() = receive(ceremony("register", prompt::create))
 
-    suspend fun removePasskey(id: String) = receive(server.call(HttpMethod.Delete, "/auth/passkeys/$id"))
+    suspend fun removePasskey(id: String) = exchange { server.call(HttpMethod.Delete, "/auth/passkeys/$id") }
 
     suspend fun signOut() {
-        push() // the last changes, before they leave this device
-        sync()
+        quietly { push() } // the last changes, before they leave this device
+        quietly { sync() }
         server.call(HttpMethod.Post, "/auth/logout")
         forget()
     }
@@ -128,22 +130,22 @@ class Account(
         forget()
     }
 
-    /** Reads what changed on other devices. */
-    suspend fun refresh() {
-        if (profile == null) return
-        quietly { receive(server.call(HttpMethod.Get, "/me")) }
-    }
+    /** Reads what changed with the games and on other devices. */
+    suspend fun refresh() = signed { exchange { server.call(HttpMethod.Get, "/me") } }
 
     /** Sends name, avatar and secrets when they differ. */
-    suspend fun push() {
-        val known = profile ?: return
+    suspend fun push() = signed { exchange { sendChanges() } }
+
+    /** Null when there is nothing to send. */
+    private suspend fun sendChanges(): String? {
+        val known = profile ?: return null
         val now = settings.value
         val same = (now.name.isBlank() || now.name == known.name) && now.avatar == known.avatar &&
             now.hasDice == known.dice && now.golden == known.golden &&
             now.premium == known.premium && now.wonDice == known.diceSets
-        if (same) return
+        if (same) return null
         val change = Change(now.name.takeIf { it.isNotBlank() }, now.avatar, now.hasDice, now.golden, now.premium, now.wonDice)
-        quietly { receive(server.call(HttpMethod.Patch, "/me", apiJson.encodeToString(change))) }
+        return server.call(HttpMethod.Patch, "/me", apiJson.encodeToString(change))
     }
 
     /** Adds the games of this device to the account, or leaves them here. */
@@ -158,8 +160,8 @@ class Account(
 
     /** Uploads the solo games finished since the last time. */
     suspend fun sync() {
-        if (profile == null || !settled) return
-        quietly {
+        if (!settled) return
+        signed {
             for (part in games.pending.chunked(MAX_IMPORT)) {
                 val place = try {
                     val body = Import(part.map { PlayedGame(it.finishedAt, it.sheet) }, device = false)
@@ -228,12 +230,35 @@ class Account(
         }
     }
 
-    /** For work in the background: without network it is done again later. */
-    private suspend fun quietly(block: suspend () -> Unit) {
+    /** One at a time, or an older answer could undo a newer change. */
+    private val exchanging = Mutex()
+
+    /** Takes the profile that the server answers, unless the person has left in the meantime. */
+    private suspend fun exchange(ask: suspend () -> String?) = exchanging.withLock {
+        val asked = profile?.email
+        val answer = ask()
+        if (answer != null && asked != null && asked == profile?.email) receive(answer)
+    }
+
+    /** Only with an account, which may have been closed elsewhere. */
+    private suspend fun signed(block: suspend () -> Unit) {
+        if (profile == null) return
         try {
             block()
         } catch (e: ApiException) {
-            if (e.code == "signed_out") forget()
+            if (e.code != "signed_out") throw e
+            forget()
+        }
+    }
+
+    private suspend fun readGames() = quietly { history.refresh() }
+
+    /** For what can also go wrong: the saved data is good enough. */
+    private suspend fun quietly(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (_: ApiException) {
+            // it is done again later
         }
     }
 
