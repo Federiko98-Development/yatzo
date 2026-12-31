@@ -125,28 +125,35 @@ func TestAccounts(t *testing.T) {
 	}
 	l.Phase = game.Revealed
 	l.Players[0].Sheet = rules.Sheet{{Category: rules.Chance, Value: 20}}
+	l.Players = append(l.Players,
+		game.Player{ID: "p8", Name: "Carla", Removed: true, Quit: true, Sheet: rules.Sheet{{Category: rules.Chance, Value: 30}}},
+		game.Player{ID: "p9", Name: "Dario", Removed: true})
 	if err := db.SaveLobby(ctx, l); err != nil {
 		t.Fatal(err)
 	}
 	if list := phone.games(); len(list) != 1 || strings.Contains(toJSON(list), device(phone)) {
 		t.Errorf("history of the guest: %v", list)
+	} else if seen := toJSON(list); !strings.Contains(seen, `"quitters":[{"avatar":0,"me":false,"name":"Carla","total":30}]`) || strings.Contains(seen, "Dario") {
+		t.Errorf("who abandoned the game: %v", seen)
 	}
 
 	me := login(phone, "anna@example.com")
-	if me["email"] != "anna@example.com" || me["golden"] != false {
+	if me["email"] != "anna@example.com" || me["admin"] != true {
 		t.Errorf("me: %v", me)
 	}
 	if list := phone.games(); len(list) != 0 {
 		t.Errorf("games of the device must wait for the import: %v", list)
 	}
-	phone.call(400, "PATCH", "/api/me", `{"avatar":10}`)
-	phone.call(200, "PATCH", "/api/me", `{"name":" Anna ","avatar":10,"golden":true,"premium":true}`)
-	if me = phone.call(200, "PATCH", "/api/me", `{"golden":false}`); me["golden"] != true || me["premium"] != true || me["dice"] != true || me["name"] != "Anna" {
-		t.Errorf("the gold must stay: %v", me)
+	if me = phone.call(200, "PATCH", "/api/me", `{"name":" Anna ","avatar":13}`); me["name"] != "Anna" || me["avatar"] != 13.0 || me["diceSets"] != 511.0 || me["golden"] != true || me["premium"] != true || me["dice"] != true {
+		t.Errorf("an admin has everything: %v", me)
 	}
-	phone.call(200, "PATCH", "/api/me", `{"diceSets":1}`)
-	if me = phone.call(200, "PATCH", "/api/me", `{"diceSets":1020}`); me["diceSets"] != 261.0 {
-		t.Errorf("won dice must add up, without those that only the server gives: %v", me)
+	if u, err := db.UserByEmail(ctx, "anna@example.com", "it"); err != nil || u.DiceSets != 0 || u.Golden || u.Premium {
+		t.Errorf("what an admin has not won must not be saved: %+v %v", u, err)
+	}
+	for _, medal := range phone.call(200, "GET", "/api/me", "")["medals"].([]any) {
+		if len(medal.(map[string]any)["won"].([]any)) > 0 {
+			t.Errorf("an admin wins medals like everyone else: %v", medal)
+		}
 	}
 
 	solo := `{"finishedAt":1700000000000,"sheet":{"options":{"joker":true,"yahtzeeBonus":true},"moves":[` + fullSheet + `]}}`
@@ -169,6 +176,16 @@ func TestAccounts(t *testing.T) {
 	stranger.call(404, "GET", "/api/games/"+code, "")
 	if len(stranger.games()) != 0 {
 		t.Error("a stranger sees the games of others")
+	}
+	stranger.call(400, "PATCH", "/api/me", `{"avatar":10}`)
+	stranger.call(400, "PATCH", "/api/me", `{"avatar":13}`)
+	stranger.call(200, "PATCH", "/api/me", `{"name":" Bruno ","avatar":10,"golden":true,"premium":true}`)
+	if me := stranger.call(200, "PATCH", "/api/me", `{"golden":false}`); me["golden"] != true || me["premium"] != true || me["dice"] != true || me["name"] != "Bruno" {
+		t.Errorf("the gold must stay: %v", me)
+	}
+	stranger.call(200, "PATCH", "/api/me", `{"diceSets":1}`)
+	if me := stranger.call(200, "PATCH", "/api/me", `{"diceSets":1020}`); me["diceSets"] != 261.0 {
+		t.Errorf("won dice must add up, without those that only the server gives: %v", me)
 	}
 
 	// The crown of an admin, and the page that only admins see.

@@ -337,6 +337,7 @@ interface Strings {
     val bonusTile: String
     val soloGame: String
     val deletedPlayer: String
+    val hasAbandoned: String
     val rematch: String
     val joinRematch: String
     val scanToWatch: String
@@ -508,6 +509,8 @@ object ItalianStrings : Strings {
     override val shareRanking = "Condividi la classifica"
     override val awards = "Verdetti"
     override fun title(kind: AwardKind) = when (kind) {
+        AwardKind.BeatenByQuitter -> "Contro una sedia vuota"
+        AwardKind.WonByStaying -> "Vittoria per assenza"
         AwardKind.LostByBonus -> "Vittoria regalata"
         AwardKind.Collapse -> "Crollo"
         AwardKind.Comeback -> "Rimonta"
@@ -523,6 +526,8 @@ object ItalianStrings : Strings {
     override fun remark(award: Award): String {
         val number = award.number
         return when (award.kind) {
+            AwardKind.BeatenByQuitter -> "${nameOrDeleted(award.other?.name.orEmpty())} ha abbandonato e ha comunque ${if (number == 1) "un punto" else "$number punti"} in più. Restare fino alla fine non è servito."
+            AwardKind.WonByStaying -> "${nameOrDeleted(award.other?.name.orEmpty())} ha abbandonato con ${if (number == 1) "un punto" else "$number punti"} in più. Ha vinto chi non aveva di meglio da fare."
             AwardKind.LostByBonus -> if (number == 1) "Un punto in più nella parte alta e avrebbe vinto. Uno." else "$number punti in più nella parte alta e avrebbe vinto."
             AwardKind.Collapse -> "In testa per $number round. Non in quello che contava."
             AwardKind.Comeback -> "Al round ${award.round} era sotto di $number punti. Qualcuno ha festeggiato troppo presto."
@@ -809,6 +814,7 @@ object ItalianStrings : Strings {
     override val bonusTile = "Partite con bonus alto"
     override val soloGame = "Da solo"
     override val deletedPlayer = "Giocatore eliminato"
+    override val hasAbandoned = "Ha abbandonato"
     override val rematch = "Rivincita"
     override val joinRematch = "Entra nella rivincita"
     override val scanToWatch = "Inquadra per guardare"
@@ -1051,6 +1057,8 @@ object EnglishStrings : Strings {
     override val shareRanking = "Share the ranking"
     override val awards = "Verdicts"
     override fun title(kind: AwardKind) = when (kind) {
+        AwardKind.BeatenByQuitter -> "Against an empty chair"
+        AwardKind.WonByStaying -> "Win by default"
         AwardKind.LostByBonus -> "Win given away"
         AwardKind.Collapse -> "Collapse"
         AwardKind.Comeback -> "Comeback"
@@ -1066,6 +1074,8 @@ object EnglishStrings : Strings {
     override fun remark(award: Award): String {
         val number = award.number
         return when (award.kind) {
+            AwardKind.BeatenByQuitter -> "${nameOrDeleted(award.other?.name.orEmpty())} abandoned the game and still has ${if (number == 1) "one more point" else "$number more points"}. Staying until the end did not help."
+            AwardKind.WonByStaying -> "${nameOrDeleted(award.other?.name.orEmpty())} abandoned the game with ${if (number == 1) "one more point" else "$number more points"}. The win went to who had nothing better to do."
             AwardKind.LostByBonus -> if (number == 1) "One more point in the upper section would have won it. One." else "$number more points in the upper section would have won it."
             AwardKind.Collapse -> "Ahead for $number rounds. Not the one that counted."
             AwardKind.Comeback -> "$number points behind at round ${award.round}. Someone celebrated too soon."
@@ -1350,6 +1360,7 @@ object EnglishStrings : Strings {
     override val bonusTile = "Games with the upper bonus"
     override val soloGame = "Solo"
     override val deletedPlayer = "Deleted player"
+    override val hasAbandoned = "Abandoned the game"
     override val rematch = "Rematch"
     override val joinRematch = "Join the rematch"
     override val scanToWatch = "Scan to watch"

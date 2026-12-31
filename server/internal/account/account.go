@@ -188,7 +188,16 @@ func (s *Service) prizesOf(ctx context.Context, id string) int {
 		slog.Error("read prizes", "error", err)
 		return 0
 	}
-	return user.DiceSets
+	return s.unlocked(user).DiceSets
+}
+
+// unlocked gives an admin everything that the others have to find or win. It is
+// not saved: who is no longer an admin goes back to its own prizes.
+func (s *Service) unlocked(u User) User {
+	if s.admin(u) {
+		u.Dice, u.Golden, u.Premium, u.DiceSets = true, true, true, game.EveryPrize
+	}
+	return u
 }
 
 // IsAdmin tells who wears a crown.

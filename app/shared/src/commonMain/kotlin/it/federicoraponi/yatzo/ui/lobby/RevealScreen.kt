@@ -32,8 +32,9 @@ import it.federicoraponi.yatzo.designsystem.TurningShape
 import it.federicoraponi.yatzo.designsystem.YatzoIcons
 import it.federicoraponi.yatzo.lobby.LobbyPlayer
 import it.federicoraponi.yatzo.lobby.LobbyView
+import it.federicoraponi.yatzo.lobby.Ranked
 import it.federicoraponi.yatzo.lobby.awards
-import it.federicoraponi.yatzo.lobby.ranking
+import it.federicoraponi.yatzo.lobby.standings
 import it.federicoraponi.yatzo.ui.Awards
 import it.federicoraponi.yatzo.ui.BigButton
 import it.federicoraponi.yatzo.ui.Contests
@@ -56,9 +57,9 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
     val strings = LocalStrings.current
     val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
-    val ranked = remember(view.players) { ranking(view) }
+    val ranked = remember(view.players) { standings(view) }
     val awards = remember(view.players) { awards(view) }
-    val places = ranked.map { it.position }.distinct().sorted()
+    val places = ranked.mapNotNull { it.position }.distinct().sorted()
     var revealed by rememberSaveable { mutableIntStateOf(0) } // places shown so far, from the last one
     var sharing by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf<LobbyPlayer?>(null) }
@@ -95,12 +96,14 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
             }
         }
         ranked.forEachIndexed { index, place ->
+            // Who abandoned the game appears with the next one who did not, or with the last place.
+            val step = ranked.drop(index).firstNotNullOfOrNull { it.position } ?: places.lastOrNull()
             AnimatedVisibility(
-                places.indexOf(place.position) >= firstShown,
+                places.indexOf(step) >= firstShown,
                 enter = expandVertically(motion.defaultSpatialSpec()) + scaleIn(motion.defaultSpatialSpec()) + fadeIn(),
             ) {
                 val player = place.player
-                RankItem(place.position, player.avatar, player.name, player.crown, place.total, index, ranked.size, place.position == 1, player.streak) {
+                RankItem(place.position, player.avatar, player.name, player.crown, place.total, index, ranked.size, place.position == 1, place.streak) {
                     reading = player
                 }
             }
@@ -110,7 +113,7 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
             NewMedals(view)
             Spacer(Modifier.height(8.dp))
             BigButton(strings.shareRanking, YatzoIcons.Share, main = false) { sharing = true }
-            ProgressChart(view, view.mine.singleOrNull()?.id ?: ranked.firstOrNull()?.player?.id)
+            ProgressChart(view, view.mine.singleOrNull()?.id ?: ranked.firstOrNull { it.position == 1 }?.player?.id)
             Contests(view)
             Spacer(Modifier.height(24.dp))
             BigButton(
@@ -132,7 +135,10 @@ internal fun RevealScreen(platform: Platform, view: LobbyView, ready: Boolean, o
         }
     }
     if (sharing) {
-        val places = ranked.map { Place(it.position, it.player.avatar, it.player.name, it.total, it.player.crown, it.player.streak) }
+        val places = ranked.map { Place(it.position, it.player.avatar, it.player.name, it.total, it.player.crown, it.streak) }
         ShareRanking(platform, places, awards, remember { Clock.System.now().toEpochMilliseconds() }) { sharing = false }
     }
 }
+
+/** Abandoning the game has ended the streak. */
+private val Ranked.streak get() = if (position == null) 0 else player.streak

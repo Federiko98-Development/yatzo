@@ -6,6 +6,7 @@ import it.federicoraponi.yatzo.lobby.LobbyView
 import it.federicoraponi.yatzo.lobby.Phase
 import it.federicoraponi.yatzo.net.apiJson
 import it.federicoraponi.yatzo.lobby.ranking
+import it.federicoraponi.yatzo.lobby.standings
 import it.federicoraponi.yatzo.rules.Category
 import it.federicoraponi.yatzo.rules.Move
 import kotlin.test.Test
@@ -35,6 +36,17 @@ class LobbyViewTest {
         val sheets = listOf("ones" to 3, "chance" to 20, "chance" to 20)
             .map { (box, value) -> """[{"category":"$box","value":$value}]""" }
         assertEquals(listOf(1, 1, 3), ranking(view("revealed", sheets)).map { it.position })
+    }
+
+    @Test
+    fun whoAbandonsHasNoPosition() {
+        val sheets = listOf(10, 30, 20, 25).map { """[{"category":"chance","value":$it}]""" }
+        val view = view("revealed", sheets).let { view ->
+            // N1 has abandoned the game, N3 was removed by the host.
+            view.copy(players = view.players.mapIndexed { i, it -> it.copy(removed = i % 2 == 1, quit = i == 1) })
+        }
+        assertEquals(listOf(null to "N1", 1 to "N2", 2 to "N0"), standings(view).map { it.position to it.player.name })
+        assertEquals(listOf("N2", "N0"), ranking(view).map { it.player.name })
     }
 
     @Test

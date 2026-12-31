@@ -352,8 +352,12 @@ func (l *Lobby) removePlayer(id string) error {
 // leave takes a member out with all its players. In a finished game the
 // players stay, so the ranking does not change.
 func (l *Lobby) leave(id string) error {
-	if user := l.Quits(id); user != "" {
-		l.PlayerOf(user, "").Quit = true
+	if l.abandons(id) {
+		for i := range l.Players {
+			if p := &l.Players[i]; p.Owner == id && !p.Removed {
+				p.Quit = true
+			}
+		}
 	}
 	if l.Phase != Revealed {
 		for _, p := range slices.Clone(l.Players) {

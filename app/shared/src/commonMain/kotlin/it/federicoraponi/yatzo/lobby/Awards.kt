@@ -7,6 +7,12 @@ import it.federicoraponi.yatzo.rules.YAHTZEE_VALUE
 
 /** What a finished game says about a player. The first ones are the rarest, and are chosen first. */
 enum class AwardKind {
+    /** Has this many points less than who abandoned the game. */
+    BeatenByQuitter,
+
+    /** Won with this many points less than who abandoned the game. */
+    WonByStaying,
+
     /** Would have won with the upper bonus. The number is the missing points. */
     LostByBonus,
 
@@ -41,8 +47,11 @@ enum class AwardKind {
     PoorChance,
 }
 
-/** [round] is when the number was reached, from 1; only a comeback has it. */
-data class Award(val kind: AwardKind, val player: LobbyPlayer, val number: Int = 0, val round: Int = 0)
+/**
+ * [round] is when the number was reached, from 1; only a comeback has it.
+ * [other] is who abandoned the game with more points.
+ */
+data class Award(val kind: AwardKind, val player: LobbyPlayer, val number: Int = 0, val round: Int = 0, val other: LobbyPlayer? = null)
 
 private const val MOST_AWARDS = 3
 
@@ -58,7 +67,17 @@ fun awards(view: LobbyView): List<Award> {
 
 private fun candidates(view: LobbyView): List<Award> = buildList {
     val ranked = ranking(view)
-    if (ranked.size < 2 || ranked.any { !view.sheet(it.player).score.complete }) return@buildList
+    if (ranked.isEmpty() || ranked.any { !view.sheet(it.player).score.complete }) return@buildList
+
+    // Who left after the last box had played as much as the others: nothing to laugh about.
+    val quitter = standings(view).find { it.player.quit && !view.sheet(it.player).score.complete }
+    val beaten = ranked.last()
+    if (quitter != null && quitter.total > beaten.total) {
+        val kind = if (beaten.position == 1) AwardKind.WonByStaying else AwardKind.BeatenByQuitter
+        add(Award(kind, beaten.player, quitter.total - beaten.total, other = quitter.player))
+    }
+    if (ranked.size < 2) return@buildList
+
     val lines = progress(view)
     val rounds = Category.entries.indices
     val best = ranked.first().total
@@ -81,7 +100,10 @@ private fun candidates(view: LobbyView): List<Award> = buildList {
             val behind = rounds.map { round -> lines.maxOf { it.totals[round] } - lines.first { it.player == player }.totals[round] }
             val most = behind.max()
             if (most >= 40) add(Award(AwardKind.Comeback, player, most, behind.lastIndexOf(most) + 1))
-            if (led == rounds.count()) add(Award(AwardKind.Monologue, player))
+            val totals = lines.first { it.player == player }.totals
+            val quitters = view.players.filter { it.quit }.map { progress(view, it).totals }
+            val alwaysAhead = quitters.none { quit -> quit.zip(totals).any { (other, own) -> other >= own } }
+            if (led == rounds.count() && alwaysAhead) add(Award(AwardKind.Monologue, player))
         }
         if (place == last && yahtzees > 0) add(Award(AwardKind.WastedYahtzee, player))
         if (gap in 1..5) add(Award(AwardKind.Narrow, player, gap))

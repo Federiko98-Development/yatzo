@@ -194,8 +194,8 @@ class Account(
         val fresh = apiJson.decodeFromString<Profile>(answer)
         val known = profile
         val changed = if (known == null) fresh.name.isNotEmpty() else fresh.avatar != known.avatar
-        // On a new device they are not news.
-        val won = if (known == null) 0 else fresh.diceSets and known.diceSets.inv() and FOUND_IN_APP.inv()
+        // On a new device they are not news, and an admin has them all without winning them.
+        val won = if (known == null || fresh.admin) 0 else fresh.diceSets and known.diceSets.inv() and FOUND_IN_APP.inv()
         // The later ones are announced at the end of their game.
         val medals = if (known == null || known.medals != null) saved.medals else fresh.medals.orEmpty().count { it.level > 0 && it.medal != null }
         update(saved.copy(profile = fresh, news = saved.news or won, medals = medals))

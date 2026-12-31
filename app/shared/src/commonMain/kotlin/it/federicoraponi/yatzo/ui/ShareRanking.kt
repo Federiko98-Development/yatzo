@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -41,8 +42,8 @@ import it.federicoraponi.yatzo.lobby.Award
 import it.federicoraponi.yatzo.toPng
 import kotlinx.coroutines.delay
 
-/** A line of the shared ranking. */
-internal data class Place(val position: Int, val avatar: Int, val name: String, val total: Int, val crown: Boolean, val streak: Int = 0)
+/** A line of the shared ranking. Without a [position] for who abandoned the game. */
+internal data class Place(val position: Int?, val avatar: Int, val name: String, val total: Int, val crown: Boolean, val streak: Int = 0)
 
 private const val IMAGE_WIDTH = 1080f
 
@@ -116,17 +117,23 @@ private fun RankingPicture(places: List<Place>, awards: List<Award>, date: Strin
                     Arrangement.spacedBy(12.dp),
                     Alignment.CenterVertically,
                 ) {
-                    val ink = if (place.position == 1) colors.onTertiaryContainer else colors.onSurface
-                    Text("${place.position}", Modifier.widthIn(min = 24.dp), ink, style = MaterialTheme.typography.titleLargeEmphasized)
-                    Avatar(place.avatar, place.name, size = 36.dp, crown = place.crown, streak = place.streak)
-                    Text(
-                        strings.nameOrDeleted(place.name),
-                        Modifier.weight(1f),
-                        ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    val ink = when (place.position) {
+                        1 -> colors.onTertiaryContainer
+                        null -> colors.onSurfaceVariant
+                        else -> colors.onSurface
+                    }
+                    Text(place.position?.toString() ?: "–", Modifier.widthIn(min = 24.dp), ink, style = MaterialTheme.typography.titleLargeEmphasized)
+                    Avatar(place.avatar, place.name, Modifier.alpha(if (place.position == null) QUITTER_ALPHA else 1f), size = 36.dp, crown = place.crown, streak = place.streak)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            strings.nameOrDeleted(place.name),
+                            color = ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        if (place.position == null) Text(strings.hasAbandoned, color = ink, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text("${place.total}", color = ink, style = MaterialTheme.typography.titleLargeEmphasized)
                 }
             }

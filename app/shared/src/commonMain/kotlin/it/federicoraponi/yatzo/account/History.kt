@@ -26,6 +26,8 @@ data class PlayedGame(
     val sheet: Sheet,
     val code: String? = null,
     val results: List<GameResult> = emptyList(),
+    /** Who abandoned the game, with the points of that moment. */
+    val quitters: List<GameResult> = emptyList(),
     /** The app rolled the dice. */
     val digital: Boolean = false,
 ) {
@@ -33,6 +35,9 @@ data class PlayedGame(
 
     /** Equal totals share the same position. */
     fun position(result: GameResult) = 1 + results.count { it.total > result.total }
+
+    /** Everyone by points, with the position of who played until the end. */
+    val standings get() = (results.map { position(it) to it } + quitters.map { null to it }).sortedByDescending { it.second.total }
 
     val won get() = results.any { it.me && position(it) == 1 }
 }

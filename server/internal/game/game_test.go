@@ -409,3 +409,19 @@ func TestQuits(t *testing.T) {
 		}
 	}
 }
+
+func TestWhoAbandonsStaysInTheRanking(t *testing.T) {
+	l := started(t)
+	do(t, l, "anna", score(l, rules.Chance, 20))
+	do(t, l, "bruno", Action{Type: "leave"}) // a guest
+	do(t, l, "anna", Action{Type: "player.remove", Player: l.Players[2].ID})
+	if p := l.View("anna", everyone).Players[1]; !p.Removed || !p.Quit || p.Sheet != nil {
+		t.Errorf("before the reveal: %+v", p)
+	}
+	playOut(t, l, func() {})
+	do(t, l, "anna", Action{Type: "reveal"})
+	quitter, removed := l.View("anna", everyone).Players[1], l.View("anna", everyone).Players[2]
+	if quitter.Sheet == nil || removed.Quit {
+		t.Errorf("after the reveal: %+v, %+v", quitter, removed)
+	}
+}

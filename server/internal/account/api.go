@@ -197,6 +197,7 @@ func (s *Service) replyMe(c *gin.Context, user User) {
 	for i, p := range passkeys {
 		list[i] = gin.H{"id": p.ID, "createdAt": p.CreatedAt.UnixMilli()}
 	}
+	user = s.unlocked(user)
 	c.JSON(http.StatusOK, gin.H{
 		"email": user.Email, "name": user.Name, "avatar": user.Avatar,
 		"dice": user.Dice, "golden": user.Golden, "premium": user.Premium, "diceSets": user.DiceSets, "passkeys": list,
@@ -248,8 +249,9 @@ func (s *Service) updateMe(c *gin.Context, user User) {
 	user.Premium = user.Premium || body.Premium
 	user.DiceSets |= body.DiceSets & game.FoundInApp
 	user.Dice = user.Dice || body.Dice || user.Golden
-	if body.Avatar != nil {
-		if !game.MayWear(*body.Avatar, user.DiceSets) || (*body.Avatar == game.GoldenAvatar && !user.Golden) {
+	if body.Avatar != nil && *body.Avatar != user.Avatar {
+		has := s.unlocked(user)
+		if !game.MayWear(*body.Avatar, has.DiceSets) || (*body.Avatar == game.GoldenAvatar && !has.Golden) {
 			httputil.Refuse(c, http.StatusBadRequest, "bad_request")
 			return
 		}
@@ -343,6 +345,7 @@ type playedGame struct {
 	FinishedAt int64    `json:"finishedAt"`
 	Sheet      Sheet    `json:"sheet"` // of who asks
 	Results    []result `json:"results,omitempty"`
+	Quitters   []result `json:"quitters,omitempty"` // who abandoned it, out of the ranking
 	Digital    bool     `json:"digital,omitempty"`
 }
 
@@ -372,8 +375,12 @@ func (s *Service) games(c *gin.Context) {
 		me := l.PlayerOf(user, member)
 		g := playedGame{Code: l.Code, Digital: l.Digital, FinishedAt: l.EndedAt().UnixMilli(), Sheet: Sheet{l.Options, me.Sheet}}
 		for _, p := range l.Players {
-			if !p.Removed {
-				g.Results = append(g.Results, result{p.Name, p.Avatar, p.Sheet.Score(l.Options).Total, p.ID == me.ID, p.Crown})
+			r := result{p.Name, p.Avatar, p.Sheet.Score(l.Options).Total, p.ID == me.ID, p.Crown}
+			switch {
+			case !p.Removed:
+				g.Results = append(g.Results, r)
+			case p.Quit:
+				g.Quitters = append(g.Quitters, r)
 			}
 		}
 		list = append(list, g)

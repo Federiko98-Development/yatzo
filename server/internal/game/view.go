@@ -41,6 +41,7 @@ type PlayerView struct {
 	Host    bool         `json:"host"`
 	Online  bool         `json:"online"`
 	Removed bool         `json:"removed"`
+	Quit    bool         `json:"quit,omitempty"` // removed for having abandoned the game
 	Crown   bool         `json:"crown,omitempty"`
 	Streak  int          `json:"streak,omitempty"`
 	Card    bool         `json:"card,omitempty"` // has an account, whose card can be opened
@@ -75,7 +76,7 @@ func (l *Lobby) View(to string, online func(member string) bool) View {
 	for _, p := range l.Players {
 		pv := PlayerView{
 			ID: p.ID, Name: p.Name, Avatar: p.Avatar, Mine: p.Owner == to,
-			Host: p.Owner == l.Host, Online: online(p.Owner), Removed: p.Removed, Crown: p.Crown, Streak: p.Streak, Card: p.User != "",
+			Host: p.Owner == l.Host, Online: online(p.Owner), Removed: p.Removed, Quit: p.Quit, Crown: p.Crown, Streak: p.Streak, Card: p.User != "",
 		}
 		if (pv.Mine && !p.Removed) || l.Phase == Revealed {
 			sheet := append(rules.Sheet{}, p.Sheet...)

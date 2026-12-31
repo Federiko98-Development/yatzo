@@ -155,9 +155,9 @@ private fun GameDetail(platform: Platform, history: History, game: PlayedGame, o
     var view by remember { mutableStateOf<LobbyView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var sharing by remember { mutableStateOf(false) }
-    val ranked = remember { game.results.sortedByDescending { it.total } }
+    val ranked = remember { game.standings }
     val awards = remember(view) { view?.let(::awards).orEmpty() }
-    var chosen by remember { mutableIntStateOf(ranked.indexOfFirst { it.me }) }
+    var chosen by remember { mutableIntStateOf(ranked.indexOfFirst { (_, result) -> result.me }) }
     LaunchedEffect(Unit) {
         try {
             view = game.code?.let { history.detail(it) }
@@ -168,18 +168,18 @@ private fun GameDetail(platform: Platform, history: History, game: PlayedGame, o
     FullSheet(onDismiss) {
         Text(formatDate(game.finishedAt, strings.languageTag), style = MaterialTheme.typography.headlineSmallEmphasized)
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            ranked.forEachIndexed { index, result ->
-                RankItem(game.position(result), result.avatar, result.name, result.crown, result.total, index, ranked.size, index == chosen) {
+            ranked.forEachIndexed { index, (position, result) ->
+                RankItem(position, result.avatar, result.name, result.crown, result.total, index, ranked.size, index == chosen) {
                     chosen = index
                 }
             }
         }
         Awards(awards)
         if (ranked.size > 1) BigButton(strings.shareRanking, YatzoIcons.Share, main = false) { sharing = true }
-        val result = ranked.getOrNull(chosen)
+        val (position, result) = ranked.getOrNull(chosen) ?: (null to null)
         val sheet = if (result == null || result.me) game.sheet else {
             // Names are unique in a lobby.
-            view?.let { seen -> seen.players.find { it.name == result.name && !it.removed }?.let(seen::sheet) }
+            view?.let { seen -> seen.players.find { it.name == result.name && if (position == null) it.quit else !it.removed }?.let(seen::sheet) }
         }
         if (sheet != null) {
             SheetView(sheet, note = result?.let { strings.nameOrDeleted(it.name) })
@@ -192,7 +192,7 @@ private fun GameDetail(platform: Platform, history: History, game: PlayedGame, o
         }
     }
     if (sharing) {
-        val places = ranked.map { Place(game.position(it), it.avatar, it.name, it.total, it.crown) }
+        val places = ranked.map { (position, it) -> Place(position, it.avatar, it.name, it.total, it.crown) }
         ShareRanking(platform, places, awards, game.finishedAt) { sharing = false }
     }
 }

@@ -21,6 +21,7 @@ const (
 	CrystalAvatar
 
 	FoundInApp = Rainbow | TwoTone | Night | CrystalAvatar
+	EveryPrize = CrystalAvatar<<1 - 1
 )
 
 const (

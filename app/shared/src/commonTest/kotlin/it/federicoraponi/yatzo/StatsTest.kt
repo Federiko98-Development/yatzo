@@ -28,4 +28,13 @@ class StatsTest {
         assertEquals(2, games[1].position(lost[0]))
         assertNull(stats(emptyList()))
     }
+
+    @Test
+    fun whoAbandonsDoesNotTakeTheWin() {
+        val anna = GameResult("Anna", 0, 50, me = true)
+        val bruno = GameResult("Bruno", 1, 80, me = false)
+        val game = PlayedGame(1, sheet(Move(Category.Yahtzee, 50)), "AAAAAA", listOf(anna), quitters = listOf(bruno))
+        assertEquals(true, game.won)
+        assertEquals(listOf(null to bruno, 1 to anna), game.standings)
+    }
 }

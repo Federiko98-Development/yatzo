@@ -37,23 +37,24 @@ func Streak(finished []*Lobby, user string, quit time.Time) int {
 	return streak
 }
 
-// Quits gives the account of a member who would abandon the game by leaving
-// now: it has started, is not over, and someone else is still playing.
+// abandons tells whether a member would abandon the game by leaving now: it has
+// started, is not over, and someone else is still playing.
+func (l *Lobby) abandons(member string) bool {
+	return (l.Phase == Playing || l.Phase == Finished) &&
+		slices.ContainsFunc(l.Players, func(p Player) bool { return !p.Removed && p.Owner != member })
+}
+
+// Quits gives the account of a member who would abandon the game by leaving now.
 func (l *Lobby) Quits(member string) string {
-	user, others := "", false
-	for _, p := range l.Players {
-		switch {
-		case p.Removed:
-		case p.Owner != member:
-			others = true
-		case p.User != "":
-			user = p.User
-		}
-	}
-	if !others || l.Phase == Waiting || l.Phase == Revealed {
+	if !l.abandons(member) {
 		return ""
 	}
-	return user
+	for _, p := range l.Players {
+		if !p.Removed && p.Owner == member && p.User != "" {
+			return p.User
+		}
+	}
+	return ""
 }
 
 // SetStreak updates the streak of an account until the end of the game, which
